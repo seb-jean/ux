@@ -1,5 +1,34 @@
 # CHANGELOG
 
+## 3.9.0
+
+- [daisyUI v5] Add the `daisyui-5` kit, with the `button` recipe
+- [daisyUI v5] Add the `alert` recipe
+- [daisyUI v5] Add the `badge` recipe
+- [daisyUI v5] Add the `card` recipe
+- [daisyUI v5] Add the `checkbox` recipe
+- [daisyUI v5] Add the `dropdown` recipe
+- [daisyUI v5] Add the `input` recipe
+- [daisyUI v5] Add the `modal` recipe
+- [daisyUI v5] Add the `select` recipe
+- [daisyUI v5] Add the `tabs` recipe
+- [daisyUI v5] Add the `textarea` recipe
+- [Shadcn] Add the `Popover:Header`, `Popover:Title` and `Popover:Description` components
+- [Shadcn] Add the `inset` prop to `Menubar:Item`, to align it with the checkbox and radio items
+- [Shadcn] Add the `Invalid` example to `checkbox`, `Spacing` and `Edge to Edge` to `card`, `Radio` and `Responsive Layout` to `field`, `Dropdown` to `item` and `Actions` to `table`
+- [Shadcn] Show the focus ring on the `Field:Label` used as a choice card when the control it contains has keyboard focus, and no longer draw a second ring on that `checkbox`, `radio-group` item or `switch`
+- [Shadcn] Keep the primary border of a checked `checkbox` marked as invalid
+- [Flowbite v4] Add the `dark`, `purple`, `indigo` and `teal` variants to `indicator`
+- [Flowbite v4] Use the border color of the active tab on hover in the `line` variant of `tabs`
+- [Flowbite v4] Fix the vertical `button-group` shifting its buttons sideways and doubling the border between them
+- [Flowbite v4] Fix the `pagination` arrows pointing the wrong way in right-to-left, and the current page losing its color on hover
+- [Bootstrap] Require Bootstrap 5.3.9, and add the `xxl` size to `modal`
+- [Bootstrap] Add the `Nested collapse` example to `collapse`
+- [Bootstrap] Render the current page as a link in the `Sizing` example of `pagination`, and remove the label overflowing its bar from the `Labels` example of `progress`, which was hard to read
+- [Bootstrap] Use the `data-bs-theme="dark"` color mode instead of the deprecated dark variant classes in the `Dark dropdowns` example of `dropdown` and the `Dark offcanvas` example of `navbar`
+- [Common] Make the `sortable` controller refuse an update URL of another origin, instead of sending it the CSRF token
+- [Common] Add `password-strength` recipe
+
 ## 3.8.1
 
 - [Shadcn] Fix the content of `dropdown-menu`, `popover`, `date-picker`, `select`, `combobox`, `menubar`, `hover-card` and `navigation-menu` misplaced in the top layer: ignoring its alignment in Firefox, and leaving its trigger on scroll in Chrome
@@ -223,6 +252,11 @@
 - [Shadcn] Add `collapsible` recipe
 - [Shadcn] Add `typography` recipe
 - [Shadcn] Add `toggle-group` recipe
+
+## 2.36.4
+
+- Reject glob characters in the sources of the `copy-files` of a recipe manifest.
+- Validate the version constraints and the Importmap package names of recipe dependencies, and shell-quote the suggested install commands.
 
 ## 2.36.1
 
