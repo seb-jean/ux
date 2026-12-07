@@ -265,6 +265,191 @@ users to write:
         src: url("../fonts/Inter-Regular.woff2") format("woff2");
     }
 
+Using Components in a Form Theme
+--------------------------------
+
+Symfony renders forms with `form themes`_, and a form theme can render the
+fields with the components of a kit, so that your forms look like the rest of
+your interface. The examples below use the Shadcn kit, and the same ideas apply
+to the other kits.
+
+.. note::
+
+    Passing the attributes of a field to a component, as shown below, needs
+    Symfony 8.3 or later and ``twig/html-extra`` 3.32 or later, with its Twig
+    extension registered (``twig/extra-bundle`` does it for you). See
+    `Building the Attributes Yourself`_ for older versions.
+
+First, install the recipes of the components the theme uses, running
+``ux:install`` once for each of ``field``, ``input``, ``textarea``,
+``checkbox``, ``native-select`` and ``button``. Then create the theme: it reuses
+the ``form_div_layout.html.twig`` theme of Symfony, and only replaces the blocks
+it renders with components:
+
+.. code-block:: html+twig
+
+    {# templates/form/shadcn_layout.html.twig #}
+    {% use 'form_div_layout.html.twig' %}
+
+    {%- block form_widget_simple -%}
+        {%- set type = type|default('text') -%}
+        {%- if type == 'range' or type == 'color' -%}
+            {%- set required = false -%}
+        {%- endif -%}
+        <twig:Input type="{{ type }}" {{ ...block_data('widget_attributes') }} :value="value is not empty ? value : null"/>
+    {%- endblock form_widget_simple -%}
+
+    {%- block textarea_widget -%}
+        <twig:Textarea {{ ...block_data('widget_attributes') }}>{{ value }}</twig:Textarea>
+    {%- endblock textarea_widget -%}
+
+    {%- block checkbox_widget -%}
+        <twig:Checkbox {{ ...block_data('widget_attributes') }} :value="value ?? null" :checked="checked"/>
+    {%- endblock checkbox_widget -%}
+
+Finally, register the theme for all the forms of your application:
+
+.. code-block:: yaml
+
+    # config/packages/twig.yaml
+    twig:
+        form_themes: ['form/shadcn_layout.html.twig']
+
+Passing the Attributes of a Field
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The blocks of ``form_div_layout.html.twig`` render the attributes of a field as
+HTML, like ``id="user_email" name="user[email]" required="required"``, while a
+component takes its attributes as a mapping. The `block_data()`_ function
+renders a block and returns the data it exports instead of its HTML, and these
+blocks export the attributes they render:
+
+``widget_attributes``
+    The ``id``, ``name``, ``disabled`` and ``required`` attributes of a field,
+    then the ones of its ``attr`` option.
+``button_attributes``
+    The ``id``, ``name`` and ``disabled`` attributes of a button, then the ones
+    of its ``attr`` option.
+``widget_container_attributes``
+    The ``id`` of a compound field, like a form or expanded choices, then the
+    attributes of its ``attr`` option.
+``attributes``
+    The attributes of the ``attr`` variable. Set ``attr`` first to the ones you
+    need, like ``row_attr`` or ``label_attr``.
+
+Spread them on the component with ``{{ ...block_data('widget_attributes') }}``.
+The mapping holds what a browser reads from the HTML: placeholders and titles
+are translated, ``false`` values are left out, and the ``id`` and ``name`` of
+the field win over the ones of its ``attr`` option.
+
+For instance, a row renders a ``Field`` component with the attributes of the
+``row_attr`` option. It passes ``widget_attr`` to the widget: this variable,
+prepared by ``form_row``, holds the ``aria-describedby`` and ``aria-invalid``
+attributes that link the widget to the help and the errors of the field.
+``aria-describedby`` refers to the ``<id>_help`` and ``<id>_error1``,
+``<id>_error2``... ids, so give these ids to the help and the errors:
+
+.. code-block:: html+twig
+
+    {%- block form_row_render -%}
+        {%- set attr = row_attr -%}
+        <twig:Field
+            {{ ...block_data('attributes') }}
+            :data-invalid="errors|length > 0 ? 'true' : null"
+            :data-disabled="disabled ? 'true' : null"
+        >
+            {{- form_label(form) -}}
+            {{- form_widget(form, widget_attr) -}}
+            {{- form_help(form) -}}
+            {{- form_errors(form) -}}
+        </twig:Field>
+    {%- endblock form_row_render -%}
+
+    {%- block form_help -%}
+        {%- if help -%}
+            {%- set attr = help_attr|merge({id: id ~ '_help'}) -%}
+            {%- set help_content -%}{{ block('form_help_content') }}{%- endset -%}
+            <twig:Field:Description {{ ...block_data('attributes') }}>{{ help_content }}</twig:Field:Description>
+        {%- endif -%}
+    {%- endblock form_help -%}
+
+    {%- block form_errors -%}
+        {%- for error in errors -%}
+            <twig:Field:Error id="{{ id ~ '_error' ~ loop.index }}">{{ error.message }}</twig:Field:Error>
+        {%- endfor -%}
+    {%- endblock form_errors -%}
+
+Rendering Blocks Inside a Component
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The content of a component tag is a template of its own, rendered with the
+variables of the component: ``block()`` does not find the blocks of the theme
+there, and the attributes given to the component are removed from the
+variables. Inside ``<twig:Button {{ ...block_data('button_attributes') }}>``,
+the ``id`` and ``name`` variables of the form no longer exist, while the
+``form_label_content`` block needs ``name`` to build the label.
+
+Render such blocks into a variable before the tag, where the variables of the
+form are intact:
+
+.. code-block:: html+twig
+
+    {%- block form_label -%}
+        {%- if label is not same as(false) -%}
+            {%- set attr = compound ? label_attr : label_attr|merge({for: id}) -%}
+            {%- set label_content -%}{{ block('form_label_content') }}{%- endset -%}
+            <twig:Field:Label {{ ...block_data('attributes') }}>{{ label_content }}</twig:Field:Label>
+        {%- endif -%}
+    {%- endblock form_label -%}
+
+    {%- block button_widget -%}
+        {%- set label_content -%}{{ block('form_label_content') }}{%- endset -%}
+        <twig:Button type="{{ type|default('button') }}" {{ ...block_data('button_attributes') }}>{{ label_content }}</twig:Button>
+    {%- endblock button_widget -%}
+
+The same goes for every block a component wraps, like
+``choice_widget_options``, which renders the options of a select and calls
+itself for groups of options: render it into a variable before the
+``NativeSelect`` tag. The form functions, like ``form_widget()``, keep working
+inside the content of a component: they only need the ``form`` variable.
+
+Props Named Like an Attribute
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When a component declares a prop with the name of an attribute, it takes the
+value as the prop and does not render the attribute. The ``NativeSelect``
+component of the Shadcn kit has a ``size`` prop for its height, so the ``size``
+attribute of a select, which sets how many options are visible, is not
+rendered. Likewise, ``Button`` declares ``variant``, ``size`` and ``as``, and
+``Field`` declares ``orientation``.
+
+Check the props of the components your theme uses, in the ``{% props %}`` tag
+of their template. The recipe is yours: when a prop gets in the way, rename it
+in your copy.
+
+Building the Attributes Yourself
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Before Symfony 8.3, or without ``twig/html-extra`` 3.32, build the mapping from
+the variables of the field:
+
+.. code-block:: html+twig
+
+    {%- block form_widget_simple -%}
+        <twig:Input
+            type="{{ type|default('text') }}"
+            {{ ...attr }}
+            id="{{ id }}"
+            name="{{ full_name }}"
+            :disabled="disabled"
+            :required="required"
+            :value="value is not empty ? value : null"
+        />
+    {%- endblock form_widget_simple -%}
+
+Unlike ``form_div_layout.html.twig``, this does not translate the
+``placeholder`` and ``title`` attributes.
+
 The Recipe Is Yours, For Worse and For Better
 ---------------------------------------------
 
@@ -307,3 +492,5 @@ never changes it. See `The Recipe Is Yours, For Worse and For Better`_.
 .. _`the Symfony UX initiative`: https://ux.symfony.com/
 .. _`Lazy Stimulus Controllers`: https://symfony.com/bundles/StimulusBundle/current/index.html#lazy-stimulus-controllers
 .. _`Reprise Stimulus documentation`: https://symfony.com/bundles/reprise/current/index.html#symfony-ux-stimulus-controllers
+.. _`form themes`: https://symfony.com/doc/current/form/form_themes.html
+.. _`block_data()`: https://twig.symfony.com/doc/3.x/functions/block_data.html
