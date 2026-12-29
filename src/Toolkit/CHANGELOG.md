@@ -3,6 +3,7 @@
 ## 3.10.0
 
 - [Shadcn] Fix a field inside a menu or a popover opened from an `InputGroup:Addon` showing the `input-group` as focused, invalid or disabled, and a click inside that popup moving the focus to the input of the group
+- [Shadcn] Fix `combobox` selecting the highlighted item on the `Enter` that confirms an IME conversion, and closing on the `Escape` that cancels it
 - [Flowbite v5] Align the focus ring of the form controls with Flowbite: `Input`, `Select`, `Textarea`, `FileInput`, `Checkbox`, `Radio`, `Toggle`, `FloatingLabel` and `NumberInput` now show a 4px `brand-medium` ring (an underline shadow for the filled and standard `FloatingLabel`)
 - Fix `ux:install` asking to overwrite a file without showing the diff when the global Git configuration has an `includeIf "gitdir:..."` section
 - [Shadcn][Flowbite v4][Flowbite v5] Fix `Avatar` showing the fallback next to the image when the image loads before the fallback is parsed
