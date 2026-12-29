@@ -2,6 +2,8 @@
 
 ## 3.10.0
 
+- [Flowbite v5] Fix `drawer` letting the keyboard focus in while it is closed
+- [Flowbite v5] Fix `sidebar` being hidden from assistive technologies on large screens, and letting the keyboard focus in while it is closed on small ones
 - [Shadcn] Fix a field inside a menu or a popover opened from an `InputGroup:Addon` showing the `input-group` as focused, invalid or disabled, and a click inside that popup moving the focus to the input of the group
 - [Flowbite v5] Align the focus ring of the form controls with Flowbite: `Input`, `Select`, `Textarea`, `FileInput`, `Checkbox`, `Radio`, `Toggle`, `FloatingLabel` and `NumberInput` now show a 4px `brand-medium` ring (an underline shadow for the filled and standard `FloatingLabel`)
 - Fix `ux:install` asking to overwrite a file without showing the diff when the global Git configuration has an `includeIf "gitdir:..."` section
