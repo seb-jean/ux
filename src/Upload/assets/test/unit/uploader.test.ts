@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Uploader, UploadCancelledError, UploadSuspendedError } from '../../src/uploader';
+import { Uploader, UploadCancelledError, UploadRequestError, UploadSuspendedError } from '../../src/uploader';
 import {
     chunkedResponses,
     initResponse,
@@ -371,7 +371,7 @@ describe('Uploader', () => {
             const validationFetch = vi.fn().mockResolvedValue({
                 ok: false,
                 status: 422,
-                json: () => Promise.resolve({ error: 'Rejected MIME type' }),
+                json: () => Promise.resolve({ error: 'Rejected MIME type', reason: 'file_type_not_allowed' }),
             } as Response);
             const validationUploader = new Uploader({
                 initUrl: '/upload/init',
@@ -381,7 +381,9 @@ describe('Uploader', () => {
             });
             const file = new File(['data'], 'small.txt', { type: 'text/plain' });
 
-            await expect(validationUploader.upload(file)).rejects.toThrow('Rejected MIME type');
+            await expect(validationUploader.upload(file)).rejects.toEqual(
+                new UploadRequestError('Rejected MIME type', 422, 'file_type_not_allowed')
+            );
             expect(validationFetch).toHaveBeenCalledTimes(1);
 
             const networkFetch = vi.fn().mockRejectedValue(new TypeError('Network request failed'));
@@ -407,9 +409,11 @@ describe('Uploader', () => {
             const file = new File(['data'], 'small.txt', { type: 'text/plain' });
             const validationUpload = validationUploader.upload(file);
             await vi.waitFor(() => expect(validationXhr.body).toBeInstanceOf(FormData));
-            validationXhr.respond(422, { error: 'Rejected MIME type' });
+            validationXhr.respond(422, { error: 'Rejected MIME type', reason: 'file_type_not_allowed' });
 
-            await expect(validationUpload).rejects.toThrow('Rejected MIME type');
+            await expect(validationUpload).rejects.toEqual(
+                new UploadRequestError('Rejected MIME type', 422, 'file_type_not_allowed')
+            );
             expect(fetch).not.toHaveBeenCalled();
 
             const networkXhr = new XhrTestDouble();
@@ -581,10 +585,30 @@ describe('Uploader', () => {
 
             vi.mocked(fetch).mockResolvedValueOnce({
                 ok: false,
-                json: () => Promise.resolve({ error: 'File too large' }),
+                status: 400,
+                json: () => Promise.resolve({ error: 'File too large', reason: 'file_too_large' }),
             } as Response);
 
-            await expect(uploader.upload(file)).rejects.toThrow('File too large');
+            await expect(uploader.upload(file)).rejects.toEqual(
+                new UploadRequestError('File too large', 400, 'file_too_large')
+            );
+        });
+
+        it('throws when the completion fails', async () => {
+            queueResponses(vi.mocked(fetch), [
+                okJson(initResponse('upload-refused')),
+                statusResponse(),
+                okEmpty(),
+                {
+                    ok: false,
+                    status: 400,
+                    json: () => Promise.resolve({ error: 'Not an image', reason: 'file_type_not_allowed' }),
+                } as Response,
+            ]);
+
+            await expect(uploader.upload(createMockFile('test.txt', 100))).rejects.toEqual(
+                new UploadRequestError('Not an image', 400, 'file_type_not_allowed')
+            );
         });
     });
 
@@ -949,7 +973,7 @@ describe('Uploader', () => {
                 fetch: fetcher,
             });
 
-            await expect(instance.remove('completed-token')).rejects.toThrow(error);
+            await expect(instance.remove('completed-token')).rejects.toEqual(new UploadRequestError(error, status));
         });
     });
 
@@ -1095,6 +1119,22 @@ describe('Uploader', () => {
             expect(putCalls(vi.mocked(fetch))).toHaveLength(2);
         });
 
+        it('gives no reason for a refused chunk, because its message is always technical', async () => {
+            queueResponses(vi.mocked(fetch), [
+                okJson(initResponse('upload-corrupted')),
+                statusResponse(),
+                {
+                    ok: false,
+                    status: 400,
+                    json: () => Promise.resolve({ error: 'Integrity check failed for chunk 0.', reason: 'refused' }),
+                } as Response,
+            ]);
+
+            await expect(uploader.upload(createMockFile('test.txt', 100))).rejects.toEqual(
+                new UploadRequestError('Chunk upload failed: Integrity check failed for chunk 0.', 400)
+            );
+        });
+
         it('does not retry a chunk rejected with a 4xx', async () => {
             // Fake timers are never advanced here: a retry would leave the upload
             // pending on its backoff instead of rejecting.
@@ -1108,7 +1148,9 @@ describe('Uploader', () => {
                 statusText: 'Forbidden',
             } as Response);
 
-            await expect(uploader.upload(file)).rejects.toThrow();
+            await expect(uploader.upload(file)).rejects.toEqual(
+                new UploadRequestError('Chunk upload failed: Forbidden', 403)
+            );
 
             expect(putCalls(vi.mocked(fetch))).toHaveLength(1);
         });

@@ -33,6 +33,7 @@ use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\UX\Upload\Event\UploadAssembledEvent;
+use Symfony\UX\Upload\Exception\ValidationException;
 use Symfony\UX\Upload\Form\UploadType;
 use Symfony\UX\Upload\Policy\UploadPolicySigner;
 use Symfony\UX\Upload\Security\UploadContext;
@@ -239,9 +240,9 @@ final class UploadTypeTest extends TestCase
     public static function refusedNativeFiles(): iterable
     {
         yield 'refused by PHP' => [[], 'hello world', \UPLOAD_ERR_INI_SIZE, 'The file could not be uploaded.'];
-        yield 'above the field limit' => [['max_size' => '4'], 'hello world', \UPLOAD_ERR_OK, 'File size exceeds form policy limit of 4 bytes.'];
-        yield 'outside the field types' => [['allowed_types' => ['image/png']], 'hello world', \UPLOAD_ERR_OK, 'MIME type "text/plain" is not allowed by the form policy.'];
-        yield 'empty' => [[], '', \UPLOAD_ERR_OK, 'The file could not be uploaded.'];
+        yield 'above the field limit' => [['max_size' => '4'], 'hello world', \UPLOAD_ERR_OK, 'File too large (max 4 B)'];
+        yield 'outside the field types' => [['allowed_types' => ['image/png']], 'hello world', \UPLOAD_ERR_OK, 'File type not allowed'];
+        yield 'empty' => [['allowed_types' => ['image/png']], '', \UPLOAD_ERR_OK, 'The file is empty'];
     }
 
     /**
@@ -258,6 +259,27 @@ final class UploadTypeTest extends TestCase
         self::assertSame($message, $form->getTransformationFailure()?->getInvalidMessage());
     }
 
+    public function testTheRefusalOfAListenerKeepsItsMessageWithoutJavaScript(): void
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(UploadAssembledEvent::class, static fn () => throw new ValidationException('The photo is too small.'));
+        $form = $this->nativeFormFactory(dispatcher: $dispatcher)->create(UploadType::class);
+
+        $form->submit($this->nativeFile('hello world'));
+
+        self::assertSame('The photo is too small.', $form->getTransformationFailure()?->getInvalidMessage());
+    }
+
+    public function testAFullQuotaHasATranslatedMessageWithoutJavaScript(): void
+    {
+        new Uploader($this->storage, $this->createStub(UploadUrlGeneratorInterface::class), new EventDispatcher())->initializeUpload('pending.txt', 4, 'text/plain');
+        $form = $this->nativeFormFactory(maxPendingPerOwner: 1)->create(UploadType::class);
+
+        $form->submit($this->nativeFile('hello world'));
+
+        self::assertSame('Too many uploads. Try again later.', $form->getTransformationFailure()?->getInvalidMessage());
+    }
+
     public function testAFileSubmittedWithoutJavaScriptIsJudgedOnItsContent(): void
     {
         $png = "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\0\x05\0\x01\xff\x89\x99=\x1d\0\0\0\0IEND\xaeB`\x82";
@@ -272,7 +294,7 @@ final class UploadTypeTest extends TestCase
         self::assertTrue($accepted->isSynchronized());
         self::assertSame('image/png', $accepted->getData()->getMimeType());
         self::assertFalse($refused->isSynchronized());
-        self::assertSame('MIME type "text/plain" is not allowed by the form policy.', $refused->getTransformationFailure()?->getInvalidMessage());
+        self::assertSame('File type not allowed', $refused->getTransformationFailure()?->getInvalidMessage());
     }
 
     public function testSeveralFilesSubmittedWithoutJavaScriptFollowTheFileLimit(): void
@@ -677,6 +699,16 @@ final class UploadTypeTest extends TestCase
         $this->formFactory->create(UploadType::class, options: ['layout' => 'gallery']);
     }
 
+    public function testPassesTheErrorMessagesToTheController(): void
+    {
+        $labels = $this->formFactory->create(UploadType::class)->createView()->vars['stimulus_values'];
+
+        self::assertSame('The file is empty', $labels['labelFileEmpty']);
+        self::assertSame('Too many uploads. Try again later.', $labels['labelTooManyUploads']);
+        self::assertSame('This page has expired. Reload it and try again.', $labels['labelPageExpired']);
+        self::assertSame('The file could not be removed', $labels['labelRemoveFailed']);
+    }
+
     public function testPassesTheFolderMessageToTheController(): void
     {
         $view = $this->formFactory->create(UploadType::class, options: ['multiple' => true])->createView();
@@ -720,12 +752,12 @@ final class UploadTypeTest extends TestCase
         return $container;
     }
 
-    private function nativeFormFactory(bool $allowAnonymous = true): FormFactoryInterface
+    private function nativeFormFactory(bool $allowAnonymous = true, EventDispatcher $dispatcher = new EventDispatcher(), int $maxPendingPerOwner = 1000): FormFactoryInterface
     {
         $router = $this->createStub(UrlGeneratorInterface::class);
         $router->method('generate')->willReturn('/upload/init');
         // A small chunk size makes each submitted file span several chunks
-        $uploader = new Uploader($this->storage, $this->createStub(UploadUrlGeneratorInterface::class), new EventDispatcher(), chunkSize: 4);
+        $uploader = new Uploader($this->storage, $this->createStub(UploadUrlGeneratorInterface::class), $dispatcher, chunkSize: 4, maxPendingPerOwner: $maxPendingPerOwner);
         $uploaders = new ServiceLocator(['default' => static fn (): Uploader => $uploader]);
         $type = new UploadType($router, $this->tokenHandler, $uploaders, allowAnonymous: $allowAnonymous);
 

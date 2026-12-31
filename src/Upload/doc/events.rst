@@ -82,6 +82,10 @@ then removes the assembled object and aborts the session. Other exceptions are
 treated as transient: the session and chunks remain available for a completion
 retry.
 
+The field shows the message of your ``ValidationException`` to the user, so translate it in the listener.
+When the locale of your application is in the URL, add it to the prefix of the upload routes, for example ``/{_locale}/_ux/upload``.
+The listener then runs in the locale of the page.
+
 Do not create domain records from this event. Assembly is not proof that a
 Symfony Form or business transaction will succeed.
 

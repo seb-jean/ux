@@ -66,6 +66,16 @@ var UploadSuspendedError = class extends Error {
 		this.name = "UploadSuspendedError";
 	}
 };
+var UploadRequestError = class extends Error {
+	status;
+	reason;
+	constructor(message, status, reason) {
+		super(message);
+		this.status = status;
+		this.reason = reason;
+		this.name = "UploadRequestError";
+	}
+};
 const WEB_CRYPTO_ALGORITHMS = {
 	sha256: "SHA-256",
 	sha384: "SHA-384",
@@ -244,13 +254,9 @@ var Uploader = class {
 			})
 		});
 		if (!response.ok) {
-			let message = "Failed to remove upload";
-			try {
-				const error = await response.json();
-				if (404 === response.status && typeof error.error === "string") return;
-				if (error.error) message = error.error;
-			} catch {}
-			throw new Error(message);
+			const body = await readJson(response);
+			if (404 === response.status && typeof body?.error === "string") return;
+			throw createRequestError(response.status, body, "Failed to remove upload");
 		}
 	}
 	pause(uploadId) {
@@ -280,14 +286,7 @@ var Uploader = class {
 				...this.policyToken ? { policyToken: this.policyToken } : {}
 			})
 		});
-		if (!response.ok) {
-			let message = "Failed to initialize upload";
-			try {
-				const error = await response.json();
-				if (error.error) message = error.error;
-			} catch {}
-			throw new Error(message);
-		}
+		if (!response.ok) throw createRequestError(response.status, await readJson(response), "Failed to initialize upload");
 		return response.json();
 	}
 	async uploadDirect(file, signal, hash) {
@@ -361,7 +360,7 @@ var Uploader = class {
 				}
 				const data = this.parseDirectResponse(xhr.responseText);
 				if (xhr.status < 200 || xhr.status >= 300) {
-					reject(new Error(this.readDirectError(data)));
+					reject(createRequestError(xhr.status, data, "Direct upload failed"));
 					return;
 				}
 				resolve(data);
@@ -383,13 +382,8 @@ var Uploader = class {
 			signal
 		});
 		if (413 === response.status) throw new DirectUploadFallbackError();
-		let data;
-		try {
-			data = await response.json();
-		} catch {
-			data = null;
-		}
-		if (!response.ok) throw new Error(this.readDirectError(data));
+		const data = await readJson(response);
+		if (!response.ok) throw createRequestError(response.status, data, "Direct upload failed");
 		return data;
 	}
 	parseDirectResponse(responseText) {
@@ -398,10 +392,6 @@ var Uploader = class {
 		} catch {
 			return null;
 		}
-	}
-	readDirectError(data) {
-		if (data && typeof data === "object" && "error" in data && typeof data.error === "string") return data.error;
-		return "Direct upload failed";
 	}
 	async resumeUpload(fingerprint) {
 		const record = await this.resumeStore.get(fingerprint);
@@ -481,16 +471,12 @@ var Uploader = class {
 				signal
 			});
 			if (!response.ok) {
-				let message = response.statusText;
-				try {
-					const body = await response.json();
-					if (body.error) message = body.error;
-				} catch {}
-				throw new ChunkUploadError(`Chunk upload failed: ${message}`, response.status);
+				const { message } = createRequestError(response.status, await readJson(response), response.statusText);
+				throw new UploadRequestError(`Chunk upload failed: ${message}`, response.status);
 			}
 		} catch (error) {
 			if (error instanceof DOMException && error.name === "AbortError") throw error;
-			if (!(error instanceof ChunkUploadError && isPermanentFailure(error.status)) && attempt < maxRetries) {
+			if (!(error instanceof UploadRequestError && isPermanentFailure(error.status)) && attempt < maxRetries) {
 				const delay = Math.pow(2, attempt) * 1e3;
 				await this.sleep(delay, signal);
 				return this.uploadChunk(file, uploadId, uploadUrl, chunkIndex, chunkSize, compression, totalChunks, signal, attempt + 1);
@@ -508,14 +494,7 @@ var Uploader = class {
 				...this.csrfToken ? { "X-CSRF-Token": this.csrfToken } : {}
 			}
 		});
-		if (!response.ok) {
-			let message = "Failed to complete upload";
-			try {
-				const error = await response.json();
-				if (error.error) message = error.error;
-			} catch {}
-			throw new Error(message);
-		}
+		if (!response.ok) throw createRequestError(response.status, await readJson(response), "Failed to complete upload");
 		const data = await response.json();
 		this.throwIfAborted(signal);
 		return {
@@ -649,14 +628,17 @@ var Uploader = class {
 function isPermanentFailure(status) {
 	return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
-var DirectUploadFallbackError = class extends Error {};
-var ChunkUploadError = class extends Error {
-	status;
-	constructor(message, status) {
-		super(message);
-		this.status = status;
+async function readJson(response) {
+	try {
+		return await response.json();
+	} catch {
+		return null;
 	}
-};
+}
+function createRequestError(status, body, fallback) {
+	return new UploadRequestError(typeof body?.error === "string" && body.error ? body.error : fallback, status, typeof body?.reason === "string" ? body.reason : void 0);
+}
+var DirectUploadFallbackError = class extends Error {};
 const MAX_DIMENSION = 200;
 const JPEG_QUALITY = .7;
 var PreviewCache = class PreviewCache {
@@ -980,6 +962,22 @@ var upload_controller_default = class extends Controller {
 			type: String,
 			default: "Folders cannot be uploaded. Open the folder and select its files."
 		},
+		labelFileEmpty: {
+			type: String,
+			default: "The file is empty"
+		},
+		labelTooManyUploads: {
+			type: String,
+			default: "Too many uploads. Try again later."
+		},
+		labelPageExpired: {
+			type: String,
+			default: "This page has expired. Reload it and try again."
+		},
+		labelRemoveFailed: {
+			type: String,
+			default: "The file could not be removed"
+		},
 		labelSummaryAllComplete: {
 			type: String,
 			default: "%count% files uploaded"
@@ -1204,7 +1202,7 @@ var upload_controller_default = class extends Controller {
 		if (token) try {
 			await this.uploader.remove(token);
 		} catch (error) {
-			this.addError(error instanceof Error ? error.message : "Failed to remove upload");
+			this.addError(this.describeError(error, this.labelRemoveFailedValue));
 			return;
 		}
 		this.removeUpload(fileId);
@@ -1284,7 +1282,7 @@ var upload_controller_default = class extends Controller {
 			},
 			onError: (uploadId, error) => {
 				const fileId = this.findFileIdByUploadId(uploadId);
-				if (fileId) this.failUpload(fileId, error.message);
+				if (fileId) this.failUpload(fileId, error);
 			},
 			onChunkComplete: (uploadId, chunkIndex, totalChunks) => {
 				this.dispatch("chunk", { detail: {
@@ -1449,7 +1447,8 @@ var upload_controller_default = class extends Controller {
 		});
 	}
 	validateFile(file) {
-		if (this.maxSizeValue > 0 && file.size > this.maxSizeValue) return this.labelFileTooLargeValue.replace("%max_size%", formatSize(this.maxSizeValue));
+		if (file.size === 0) return this.labelFileEmptyValue;
+		if (this.maxSizeValue > 0 && file.size > this.maxSizeValue) return this.describeMaxSize();
 		if (this.allowedTypesValue.length > 0) {
 			if (!this.allowedTypesValue.some((type) => {
 				if (type.endsWith("/*")) return file.type.startsWith(type.slice(0, -1));
@@ -1481,10 +1480,7 @@ var upload_controller_default = class extends Controller {
 		} catch (error) {
 			if (error instanceof UploadSuspendedError) return;
 			if (error instanceof UploadCancelledError) this.setStatus(fileId, "cancelled");
-			else {
-				const message = error instanceof Error ? error.message : this.labelUploadFailedValue;
-				this.failUpload(fileId, message);
-			}
+			else this.failUpload(fileId, error);
 		}
 	}
 	updateProgress(fileId, percent, speed) {
@@ -1511,12 +1507,26 @@ var upload_controller_default = class extends Controller {
 		this.updateSummary();
 	}
 	failUpload(fileId, error) {
-		this.setStatus(fileId, "error", error);
+		this.setStatus(fileId, "error", this.describeError(error, this.labelUploadFailedValue));
 		this.updateResultInput();
 		this.dispatch("error", { detail: {
 			fileId,
-			error
+			error: error instanceof Error ? error.message : this.labelUploadFailedValue
 		} });
+	}
+	describeError(error, fallback) {
+		if (!(error instanceof UploadRequestError)) return fallback;
+		switch (error.reason ?? error.status) {
+			case "file_too_large": return this.describeMaxSize();
+			case "file_type_not_allowed": return this.labelFileTypeNotAllowedValue;
+			case "too_many_uploads":
+			case 429: return this.labelTooManyUploadsValue;
+			case 403: return this.labelPageExpiredValue;
+			default: return error.reason ? error.message : fallback;
+		}
+	}
+	describeMaxSize() {
+		return this.labelFileTooLargeValue.replace("%max_size%", formatSize(this.maxSizeValue));
 	}
 	trackBlobUrl(fileId, url) {
 		const urls = this.cachedBlobUrls.get(fileId);
@@ -1730,7 +1740,7 @@ var upload_controller_default = class extends Controller {
 				break;
 			case "error":
 				announcement = this.labelAnnounceFailedValue.replace("%filename%", fileName);
-				if (error) announcement += ` - ${error}`;
+				if (error && error !== this.labelUploadFailedValue) announcement += ` - ${error}`;
 				break;
 			case "paused":
 				announcement = this.labelAnnouncePausedValue.replace("%filename%", fileName);
@@ -1775,4 +1785,4 @@ var upload_controller_default = class extends Controller {
 		return target ?? null;
 	}
 };
-export { UploadCancelledError, UploadSuspendedError, Uploader, upload_controller_default as default, extractFilesFromClipboard, renameAnonymousFile };
+export { UploadCancelledError, UploadRequestError, UploadSuspendedError, Uploader, upload_controller_default as default, extractFilesFromClipboard, renameAnonymousFile };

@@ -31,7 +31,9 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\UX\Upload\Controller\UploadController;
+use Symfony\UX\Upload\Event\UploadAssembledEvent;
 use Symfony\UX\Upload\Exception\UploadSessionNotFoundException;
+use Symfony\UX\Upload\Exception\ValidationException;
 use Symfony\UX\Upload\Form\UploadType;
 use Symfony\UX\Upload\Policy\UploadPolicySigner;
 use Symfony\UX\Upload\Security\AnonymousUploadContextResolver;
@@ -224,6 +226,52 @@ final class UploadControllerTest extends TestCase
                 'policyToken' => $policyToken,
             ]))->getStatusCode(),
         );
+    }
+
+    /**
+     * @return iterable<string, array{string, int, string, string}>
+     */
+    public static function refusedFiles(): iterable
+    {
+        foreach (['init', 'direct'] as $action) {
+            yield $action.', above the size limit of the field' => [$action, 5, 'text/plain', ValidationException::FILE_TOO_LARGE];
+            yield $action.', outside the types of the field' => [$action, 4, 'image/png', ValidationException::FILE_TYPE_NOT_ALLOWED];
+        }
+    }
+
+    #[DataProvider('refusedFiles')]
+    public function testARefusedFileComesWithItsReason(string $action, int $fileSize, string $mimeType, string $reason): void
+    {
+        $policySigner = new UploadPolicySigner($this->uriSigner);
+        $parameters = [
+            'filename' => 'file',
+            'fileSize' => $fileSize,
+            'mimeType' => $mimeType,
+            'policyToken' => $policySigner->issue('default', 4, ['text/plain'], 1),
+        ];
+        $request = 'direct' === $action ? $this->directRequest(str_repeat('x', $fileSize), $parameters) : $this->jsonRequest($parameters);
+
+        $response = $this->controller(policySigner: $policySigner)->$action($request);
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame($reason, $this->decode($response)['reason']);
+    }
+
+    public function testTheRefusalOfAListenerComesWithItsMessage(): void
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(UploadAssembledEvent::class, static fn () => throw new ValidationException('The photo is too small.'));
+        $uploader = new Uploader($this->storage, $this->uploadUrlGenerator, $dispatcher);
+        $controller = $this->controller(uploader: $uploader);
+        $expected = ['error' => 'The photo is too small.', 'reason' => 'refused'];
+
+        $direct = $controller->direct($this->directRequest('data', ['filename' => 'x', 'fileSize' => 4, 'mimeType' => 'text/plain']));
+        [$uploadId, $uploadUrl] = $this->initUpload($controller, 4);
+        $controller->handle($this->chunkRequest($uploadUrl, 0, 'data'), $uploadId);
+        $chunked = $controller->handle(Request::create($uploadUrl, 'POST'), $uploadId);
+
+        self::assertSame($expected, $this->decode($direct));
+        self::assertSame($expected, $this->decode($chunked));
     }
 
     public function testDirectUploadRejectsAFieldSentAsAnArray(): void
@@ -727,6 +775,7 @@ final class UploadControllerTest extends TestCase
 
             self::assertSame(400, $response->getStatusCode());
             self::assertStringContainsString('100 bytes', $this->decode($response)['error']);
+            self::assertSame(ValidationException::FILE_TOO_LARGE, $this->decode($response)['reason']);
         }
     }
 
@@ -741,6 +790,7 @@ final class UploadControllerTest extends TestCase
 
         self::assertSame(400, $response->getStatusCode());
         self::assertStringContainsString('Unknown uploader', $this->decode($response)['error']);
+        self::assertArrayNotHasKey('reason', $this->decode($response));
     }
 
     public function testInitDefaultMimeType(): void

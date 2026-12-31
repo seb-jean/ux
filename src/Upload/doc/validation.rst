@@ -11,6 +11,7 @@ Browser Validation
 The form controller rejects files that exceed ``max_size`` or ``max_files``, or
 do not match ``allowed_types``, before starting a transfer. Pasted and dropped
 files follow the same path as files selected through the input.
+It also rejects an empty file, because the server never accepts one.
 
 The browser cannot read a dropped folder, so the controller leaves it out, adds the files dropped with it, and shows the ``ux_upload.folder_not_allowed`` message.
 
@@ -108,6 +109,10 @@ Validation Errors
 
 A permanent completion failure removes the assembled object and aborts the
 temporary session. The user must correct or select the file again.
+
+When the server refuses a file for its size or its type, when there are too many uploads, or when a request fails, the field shows a message in the language of the page.
+These messages come from the ``UXUploadBundle`` translation domain, like the other texts of the field.
+The technical message, in English, is in the response of the server and in the ``error`` DOM event.
 
 Malformed, tampered, expired, cross-uploader, oversized, disallowed-MIME and
 cross-field form values fail form transformation. An unrelated form error keeps

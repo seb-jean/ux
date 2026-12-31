@@ -154,6 +154,69 @@ describe('UxUploadController: presentation', () => {
         });
     });
 
+    describe('error messages', () => {
+        const failedUpload = async (options: Parameters<typeof mount>[0] = {}): Promise<HTMLElement> => {
+            const element = await mount(options);
+            triggerFileSelect(element, [new File(['data'], 'photo.png', { type: 'image/png' })]);
+            const item = element.querySelector('.ux-upload__item') as HTMLElement;
+            await vi.waitFor(() => expect(item.dataset.status).toBe('error'), { timeout: 1000, interval: 5 });
+
+            return element;
+        };
+        const refuse = (status: number, body: { error: string; reason?: string }): void => {
+            vi.mocked(fetch).mockResolvedValueOnce({
+                ok: false,
+                status,
+                json: () => Promise.resolve(body),
+            } as Response);
+        };
+        const itemMessage = (element: HTMLElement) => element.querySelector('[data-ux-upload-status]')?.textContent;
+
+        it.each([
+            [400, { error: 'MIME type refused', reason: 'file_type_not_allowed' }, 'File type not allowed'],
+            [400, { error: 'File size refused', reason: 'file_too_large' }, 'File too large (max 2.0 KB)'],
+            [400, { error: 'Quota reached', reason: 'too_many_uploads' }, 'Too many uploads. Try again later.'],
+            [429, { error: 'Too many requests' }, 'Too many uploads. Try again later.'],
+            [403, { error: 'Invalid upload policy' }, 'This page has expired. Reload it and try again.'],
+            [400, { error: 'The photo is too small.', reason: 'refused' }, 'The photo is too small.'],
+            [403, { error: 'Anonymous uploads are disabled', reason: 'refused' }, 'Anonymous uploads are disabled'],
+            [400, { error: 'Missing "filename" field' }, 'Upload failed'],
+            [500, { error: 'Internal server error' }, 'Upload failed'],
+        ])('shows the message of a %i answer with %o', async (status, body, message) => {
+            refuse(status, body);
+
+            const element = await failedUpload({ maxSize: 2048 });
+
+            expect(itemMessage(element)).toBe(message);
+        });
+
+        it('shows a message when the network fails', async () => {
+            vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+            const element = await failedUpload();
+
+            expect(itemMessage(element)).toBe('Upload failed');
+            expect(element.querySelector('[data-ux-upload-target="announce"]')?.textContent).toBe(
+                'photo.png: upload failed'
+            );
+        });
+
+        it('shows a message when the page is too old to remove a file', async () => {
+            const element = await mount({
+                resultValue: JSON.stringify({
+                    token: 'tok-kept',
+                    meta: { filename: 'kept.pdf', mimeType: 'application/pdf', size: 9999 },
+                }),
+            });
+            refuse(403, { error: 'Invalid upload policy' });
+
+            (element.querySelector('.ux-upload__remove') as HTMLButtonElement).click();
+
+            const error = element.querySelector('[data-ux-upload-target="error"]');
+            await vi.waitFor(() => expect(error?.textContent).toBe('This page has expired. Reload it and try again.'));
+        });
+    });
+
     describe('screen reader announcements', () => {
         it('announces the upload start and completion to screen readers', async () => {
             const element = await mount();

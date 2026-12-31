@@ -51,4 +51,5 @@ export interface UploadResult {
 export interface UploadError {
     success: false;
     error: string;
+    reason?: string;
 }

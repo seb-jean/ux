@@ -108,10 +108,10 @@ final class UploadController
             $uploader = $this->resolveUploader($uploaderName);
             if (null !== $policy) {
                 if ($policy->maxSize > 0 && (int) $fileSize > $policy->maxSize) {
-                    throw new ValidationException(\sprintf('File size exceeds form policy limit of %d bytes.', $policy->maxSize));
+                    throw new ValidationException(\sprintf('File size exceeds form policy limit of %d bytes.', $policy->maxSize), 0, null, ValidationException::FILE_TOO_LARGE);
                 }
                 if (!$policy->allows($mimeType)) {
-                    throw new ValidationException(\sprintf('MIME type "%s" is not allowed by the form policy.', $mimeType));
+                    throw new ValidationException(\sprintf('MIME type "%s" is not allowed by the form policy.', $mimeType), 0, null, ValidationException::FILE_TYPE_NOT_ALLOWED);
                 }
             }
 
@@ -130,7 +130,9 @@ final class UploadController
                 ],
                 'resumeToken' => $this->resumeTokenHandler?->generate($pending->uploadId, $context),
             ]);
-        } catch (InvalidArgumentException|ValidationException $e) {
+        } catch (ValidationException $e) {
+            return new JsonResponse(['error' => $e->getMessage(), 'reason' => $e->reason], Response::HTTP_BAD_REQUEST);
+        } catch (InvalidArgumentException $e) {
             return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
         } catch (RequestExceptionInterface) {
             return new JsonResponse(['error' => 'Malformed request body'], Response::HTTP_BAD_REQUEST);
@@ -186,10 +188,10 @@ final class UploadController
             $uploader = $this->resolveUploader(null !== $policy ? $policy->uploader : $requestedUploader);
             if (null !== $policy) {
                 if ($policy->maxSize > 0 && $fileSize > $policy->maxSize) {
-                    throw new ValidationException(\sprintf('File size exceeds form policy limit of %d bytes.', $policy->maxSize));
+                    throw new ValidationException(\sprintf('File size exceeds form policy limit of %d bytes.', $policy->maxSize), 0, null, ValidationException::FILE_TOO_LARGE);
                 }
                 if (!$policy->allows($mimeType)) {
-                    throw new ValidationException(\sprintf('MIME type "%s" is not allowed by the form policy.', $mimeType));
+                    throw new ValidationException(\sprintf('MIME type "%s" is not allowed by the form policy.', $mimeType), 0, null, ValidationException::FILE_TYPE_NOT_ALLOWED);
                 }
             }
 
@@ -225,7 +227,9 @@ final class UploadController
             );
 
             return $this->completedResponse($result, $context);
-        } catch (InvalidArgumentException|ValidationException $e) {
+        } catch (ValidationException $e) {
+            return new JsonResponse(['error' => $e->getMessage(), 'reason' => $e->reason], Response::HTTP_BAD_REQUEST);
+        } catch (InvalidArgumentException $e) {
             return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
         } catch (RequestExceptionInterface) {
             return new JsonResponse(['error' => 'Malformed request body'], Response::HTTP_BAD_REQUEST);
@@ -355,7 +359,9 @@ final class UploadController
             };
         } catch (UploadSessionNotFoundException) {
             return new JsonResponse(['error' => 'Upload session not found'], Response::HTTP_NOT_FOUND);
-        } catch (InvalidArgumentException|ValidationException $e) {
+        } catch (ValidationException $e) {
+            return new JsonResponse(['error' => $e->getMessage(), 'reason' => $e->reason], Response::HTTP_BAD_REQUEST);
+        } catch (InvalidArgumentException $e) {
             return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
         } catch (\Throwable $e) {
             $this->logger?->error('Upload operation failed: {message}', [
@@ -509,7 +515,7 @@ final class UploadController
 
         $this->logger?->warning('Rejected an upload that has neither an owner nor a tenant. Authenticate the request, register an UploadContextResolverInterface, or set "ux_upload.allow_anonymous" to true to accept anonymous uploads.');
 
-        return new JsonResponse(['error' => 'Anonymous uploads are disabled'], Response::HTTP_FORBIDDEN);
+        return new JsonResponse(['error' => 'Anonymous uploads are disabled', 'reason' => ValidationException::REFUSED], Response::HTTP_FORBIDDEN);
     }
 
     private function isCsrfValid(Request $request): bool

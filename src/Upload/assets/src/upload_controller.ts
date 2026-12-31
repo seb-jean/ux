@@ -9,6 +9,7 @@ import {
     UploadSpeed,
     IntegrityAlgorithm,
     UploadCancelledError,
+    UploadRequestError,
     UploadSuspendedError,
 } from './uploader';
 import { PreviewCache } from './preview_cache';
@@ -17,7 +18,7 @@ import { extractFilesFromClipboard } from './paste_utils';
 import { formatSize, formatSpeed, formatEta } from './format';
 import type { TokenEntry, UploadResult } from './types';
 
-export { Uploader, UploadCancelledError, UploadSuspendedError } from './uploader';
+export { Uploader, UploadCancelledError, UploadRequestError, UploadSuspendedError } from './uploader';
 export type {
     IntegrityAlgorithm,
     UploadSpeed,
@@ -146,6 +147,10 @@ export default class extends Controller<HTMLElement> {
             type: String,
             default: 'Folders cannot be uploaded. Open the folder and select its files.',
         },
+        labelFileEmpty: { type: String, default: 'The file is empty' },
+        labelTooManyUploads: { type: String, default: 'Too many uploads. Try again later.' },
+        labelPageExpired: { type: String, default: 'This page has expired. Reload it and try again.' },
+        labelRemoveFailed: { type: String, default: 'The file could not be removed' },
         labelSummaryAllComplete: { type: String, default: '%count% files uploaded' },
         labelSummaryUploading: { type: String, default: 'Uploading\u2026 %completed% of %total% complete' },
         labelSummaryPartial: { type: String, default: '%completed% of %total% uploaded, %failed% failed' },
@@ -215,6 +220,10 @@ export default class extends Controller<HTMLElement> {
     declare labelFileTooLargeValue: string;
     declare labelFileTypeNotAllowedValue: string;
     declare labelFolderNotAllowedValue: string;
+    declare labelFileEmptyValue: string;
+    declare labelTooManyUploadsValue: string;
+    declare labelPageExpiredValue: string;
+    declare labelRemoveFailedValue: string;
     declare labelSummaryAllCompleteValue: string;
     declare labelSummaryUploadingValue: string;
     declare labelSummaryPartialValue: string;
@@ -524,7 +533,7 @@ export default class extends Controller<HTMLElement> {
             try {
                 await this.uploader.remove(token);
             } catch (error) {
-                this.addError(error instanceof Error ? error.message : 'Failed to remove upload');
+                this.addError(this.describeError(error, this.labelRemoveFailedValue));
                 return;
             }
         }
@@ -652,7 +661,7 @@ export default class extends Controller<HTMLElement> {
             onError: (uploadId, error) => {
                 const fileId = this.findFileIdByUploadId(uploadId);
                 if (fileId) {
-                    this.failUpload(fileId, error.message);
+                    this.failUpload(fileId, error);
                 }
             },
             onChunkComplete: (uploadId, chunkIndex, totalChunks) => {
@@ -889,8 +898,12 @@ export default class extends Controller<HTMLElement> {
     }
 
     private validateFile(file: File): string | null {
+        if (file.size === 0) {
+            return this.labelFileEmptyValue;
+        }
+
         if (this.maxSizeValue > 0 && file.size > this.maxSizeValue) {
-            return this.labelFileTooLargeValue.replace('%max_size%', formatSize(this.maxSizeValue));
+            return this.describeMaxSize();
         }
 
         if (this.allowedTypesValue.length > 0) {
@@ -937,8 +950,7 @@ export default class extends Controller<HTMLElement> {
             if (error instanceof UploadCancelledError) {
                 this.setStatus(fileId, 'cancelled');
             } else {
-                const message = error instanceof Error ? error.message : this.labelUploadFailedValue;
-                this.failUpload(fileId, message);
+                this.failUpload(fileId, error);
             }
         }
     }
@@ -977,13 +989,38 @@ export default class extends Controller<HTMLElement> {
         this.updateSummary();
     }
 
-    private failUpload(fileId: string, error: string): void {
-        this.setStatus(fileId, 'error', error);
+    private failUpload(fileId: string, error: unknown): void {
+        this.setStatus(fileId, 'error', this.describeError(error, this.labelUploadFailedValue));
         this.updateResultInput();
 
         this.dispatch('error', {
-            detail: { fileId, error },
+            detail: { fileId, error: error instanceof Error ? error.message : this.labelUploadFailedValue },
         });
+    }
+
+    private describeError(error: unknown, fallback: string): string {
+        if (!(error instanceof UploadRequestError)) {
+            return fallback;
+        }
+
+        switch (error.reason ?? error.status) {
+            case 'file_too_large':
+                return this.describeMaxSize();
+            case 'file_type_not_allowed':
+                return this.labelFileTypeNotAllowedValue;
+            case 'too_many_uploads':
+            case 429:
+                return this.labelTooManyUploadsValue;
+            case 403:
+                return this.labelPageExpiredValue;
+            default:
+                // Without a reason, the message is technical
+                return error.reason ? error.message : fallback;
+        }
+    }
+
+    private describeMaxSize(): string {
+        return this.labelFileTooLargeValue.replace('%max_size%', formatSize(this.maxSizeValue));
     }
 
     private trackBlobUrl(fileId: string, url: string): void {
@@ -1338,7 +1375,7 @@ export default class extends Controller<HTMLElement> {
                 break;
             case 'error':
                 announcement = this.labelAnnounceFailedValue.replace('%filename%', fileName);
-                if (error) announcement += ` - ${error}`;
+                if (error && error !== this.labelUploadFailedValue) announcement += ` - ${error}`;
                 break;
             case 'paused':
                 announcement = this.labelAnnouncePausedValue.replace('%filename%', fileName);

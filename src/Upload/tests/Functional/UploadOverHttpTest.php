@@ -172,11 +172,11 @@ final class UploadOverHttpTest extends WebTestCase
 
         $this->json($client, 'POST', '/_ux/upload/init', $field['csrf'], ['filename' => 'notes.txt', 'fileSize' => 4, 'mimeType' => 'text/plain', 'policyToken' => $field['policy']]);
         self::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode());
-        self::assertSame(['error' => 'Anonymous uploads are disabled'], $this->decode($client));
+        self::assertSame(['error' => 'Anonymous uploads are disabled', 'reason' => 'refused'], $this->decode($client));
 
         $this->directUpload($client, $page, 'document', 'notes.txt', 'text/plain', 'data');
         self::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode());
-        self::assertSame(['error' => 'Anonymous uploads are disabled'], $this->decode($client));
+        self::assertSame(['error' => 'Anonymous uploads are disabled', 'reason' => 'refused'], $this->decode($client));
     }
 
     public function testNamedUploaderPolicyIsEnforcedOnTheRealRoutes(): void

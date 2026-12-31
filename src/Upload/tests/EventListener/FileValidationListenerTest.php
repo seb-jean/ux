@@ -197,6 +197,29 @@ final class FileValidationListenerTest extends TestCase
         );
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function refusedUploads(): iterable
+    {
+        yield 'above the size limit' => [['policyMaxSize' => 3, 'policyAllowedTypes' => []], ValidationException::FILE_TOO_LARGE];
+        yield 'outside the allowed types' => [['policyMaxSize' => 0, 'policyAllowedTypes' => ['image/*']], ValidationException::FILE_TYPE_NOT_ALLOWED];
+    }
+
+    /**
+     * @param array<string, mixed> $metadata
+     */
+    #[DataProvider('refusedUploads')]
+    public function testARefusedUploadGivesItsReason(array $metadata, string $reason): void
+    {
+        try {
+            $this->listener()($this->event(new InMemoryStorage(), 'data', size: 4, metadata: $metadata));
+            self::fail('The upload must be refused.');
+        } catch (ValidationException $exception) {
+            self::assertSame($reason, $exception->reason);
+        }
+    }
+
     public function testNamedUploaderConstraintsAreResolvedFromTheLocator(): void
     {
         $uploader = $this->createStub(UploaderInterface::class);

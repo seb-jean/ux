@@ -126,6 +126,12 @@ object.
 
 ``remove(token)`` also resolves when the endpoint answers 404 with its JSON error.
 
+When the server answers with an error, ``upload()`` and ``remove()`` reject with an ``UploadRequestError``.
+Its ``status`` is the HTTP status code, and its ``message`` is the message of the server.
+When the server refuses the file, its ``reason`` is ``file_too_large``, ``file_type_not_allowed``, ``too_many_uploads`` or ``refused``.
+The reason is ``refused`` when your application throws a ``ValidationException``: its message is meant for the user.
+In the other cases, the message is technical and in English, so show your own text instead.
+
 The third ``onInit`` argument is ``true`` only when the selected transport is
 resumable. It is therefore also ``true`` when a direct request receives ``413``
 and falls back to the chunk protocol.

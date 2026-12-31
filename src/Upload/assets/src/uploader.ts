@@ -54,6 +54,20 @@ export class UploadSuspendedError extends Error {
     }
 }
 
+/**
+ * The server answered with an error. The reason is only set when it refused the file.
+ */
+export class UploadRequestError extends Error {
+    constructor(
+        message: string,
+        readonly status: number,
+        readonly reason?: string
+    ) {
+        super(message);
+        this.name = 'UploadRequestError';
+    }
+}
+
 const WEB_CRYPTO_ALGORITHMS: Record<IntegrityAlgorithm, string> = {
     sha256: 'SHA-256',
     sha384: 'SHA-384',
@@ -337,19 +351,13 @@ export class Uploader {
             }),
         });
         if (!response.ok) {
-            let message = 'Failed to remove upload';
-            try {
-                const error = await response.json();
-                // The endpoint no longer accepts this token (expired, or bound to another owner or field):
-                // the page can neither remove nor submit it, so taking it out of the form is all that is left
-                if (404 === response.status && typeof error.error === 'string') {
-                    return;
-                }
-                if (error.error) message = error.error;
-            } catch {
-                // Response body is not JSON
+            const body = await readJson(response);
+            // The endpoint no longer accepts this token (expired, or bound to another owner or field):
+            // the page can neither remove nor submit it, so taking it out of the form is all that is left
+            if (404 === response.status && typeof body?.error === 'string') {
+                return;
             }
-            throw new Error(message);
+            throw createRequestError(response.status, body, 'Failed to remove upload');
         }
     }
 
@@ -397,14 +405,7 @@ export class Uploader {
         });
 
         if (!response.ok) {
-            let message = 'Failed to initialize upload';
-            try {
-                const error = await response.json();
-                if (error.error) message = error.error;
-            } catch {
-                // Response body is not JSON
-            }
-            throw new Error(message);
+            throw createRequestError(response.status, await readJson(response), 'Failed to initialize upload');
         }
 
         return response.json();
@@ -512,7 +513,7 @@ export class Uploader {
 
                 const data = this.parseDirectResponse(xhr.responseText);
                 if (xhr.status < 200 || xhr.status >= 300) {
-                    reject(new Error(this.readDirectError(data)));
+                    reject(createRequestError(xhr.status, data, 'Direct upload failed'));
                     return;
                 }
 
@@ -544,33 +545,20 @@ export class Uploader {
             throw new DirectUploadFallbackError();
         }
 
-        let data: unknown;
-        try {
-            data = await response.json();
-        } catch {
-            data = null;
-        }
+        const data = await readJson(response);
         if (!response.ok) {
-            throw new Error(this.readDirectError(data));
+            throw createRequestError(response.status, data, 'Direct upload failed');
         }
 
         return data as CompleteResponse;
     }
 
-    private parseDirectResponse(responseText: string): unknown {
+    private parseDirectResponse(responseText: string): ErrorBody {
         try {
             return JSON.parse(responseText);
         } catch {
             return null;
         }
-    }
-
-    private readDirectError(data: unknown): string {
-        if (data && typeof data === 'object' && 'error' in data && typeof data.error === 'string') {
-            return data.error;
-        }
-
-        return 'Direct upload failed';
     }
 
     private async resumeUpload(fingerprint: string): Promise<InitResponse | null> {
@@ -732,14 +720,8 @@ export class Uploader {
             });
 
             if (!response.ok) {
-                let message = response.statusText;
-                try {
-                    const body = await response.json();
-                    if (body.error) message = body.error;
-                } catch {
-                    // Response body is not JSON -- use statusText
-                }
-                throw new ChunkUploadError(`Chunk upload failed: ${message}`, response.status);
+                const { message } = createRequestError(response.status, await readJson(response), response.statusText);
+                throw new UploadRequestError(`Chunk upload failed: ${message}`, response.status);
             }
         } catch (error) {
             if (error instanceof DOMException && error.name === 'AbortError') {
@@ -747,7 +729,7 @@ export class Uploader {
             }
 
             // Failing fast beats burning the whole backoff.
-            const permanent = error instanceof ChunkUploadError && isPermanentFailure(error.status);
+            const permanent = error instanceof UploadRequestError && isPermanentFailure(error.status);
 
             // Retry with exponential backoff
             if (!permanent && attempt < maxRetries) {
@@ -786,14 +768,7 @@ export class Uploader {
         });
 
         if (!response.ok) {
-            let message = 'Failed to complete upload';
-            try {
-                const error = await response.json();
-                if (error.error) message = error.error;
-            } catch {
-                // Response body is not JSON
-            }
-            throw new Error(message);
+            throw createRequestError(response.status, await readJson(response), 'Failed to complete upload');
         }
 
         const data: CompleteResponse = await response.json();
@@ -1018,13 +993,22 @@ function isPermanentFailure(status: number): boolean {
     return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
-class DirectUploadFallbackError extends Error {}
+type ErrorBody = { error?: unknown; reason?: unknown } | null;
 
-class ChunkUploadError extends Error {
-    constructor(
-        message: string,
-        readonly status: number
-    ) {
-        super(message);
+async function readJson(response: Response): Promise<ErrorBody> {
+    try {
+        return await response.json();
+    } catch {
+        return null;
     }
 }
+
+function createRequestError(status: number, body: ErrorBody, fallback: string): UploadRequestError {
+    return new UploadRequestError(
+        typeof body?.error === 'string' && body.error ? body.error : fallback,
+        status,
+        typeof body?.reason === 'string' ? body.reason : undefined
+    );
+}
+
+class DirectUploadFallbackError extends Error {}

@@ -3,6 +3,7 @@
 ## 3.10.0
 
 - Add the `policy_ttl` option to set how long the upload policy of a rendered field stays valid
+- Show translated messages when the server refuses a file or when a request fails, and add a `reason` to `ValidationException` and `UploadRequestError`
 
 ## 3.9.1
 

@@ -175,7 +175,7 @@ final class Uploader implements UploaderInterface
     private function initializeUploadUnlocked(string $filename, int $fileSize, string $mimeType, ?string $hash, ?string $hashAlgorithm, UploadContext $context, ?UploadPolicy $policy): PendingUpload
     {
         if ($this->storage->countPendingByContext($context) >= $this->maxPendingPerOwner) {
-            throw new ValidationException(\sprintf('Maximum number of %d pending uploads reached for this upload context.', $this->maxPendingPerOwner));
+            throw new ValidationException(\sprintf('Maximum number of %d pending uploads reached for this upload context.', $this->maxPendingPerOwner), 0, null, ValidationException::TOO_MANY_UPLOADS);
         }
         if ($fileSize <= 0) {
             throw new InvalidArgumentException('File size must be greater than zero.');
@@ -185,7 +185,7 @@ final class Uploader implements UploaderInterface
         }
 
         if ($this->maxSize > 0 && $fileSize > $this->maxSize) {
-            throw new ValidationException(\sprintf('File size %d bytes exceeds maximum allowed size of %d bytes.', $fileSize, $this->maxSize));
+            throw new ValidationException(\sprintf('File size %d bytes exceeds maximum allowed size of %d bytes.', $fileSize, $this->maxSize), 0, null, ValidationException::FILE_TOO_LARGE);
         }
 
         if (null !== $hash) {

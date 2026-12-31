@@ -309,6 +309,7 @@ final class UploaderTest extends TestCase
                 self::fail('Expected the pending upload quota to be enforced.');
             } catch (ValidationException $e) {
                 self::assertStringContainsString('Maximum number of 1 pending uploads', $e->getMessage());
+                self::assertSame(ValidationException::TOO_MANY_UPLOADS, $e->reason);
             }
 
             $uploader->storeChunk($pending->uploadId, 0, 'data');

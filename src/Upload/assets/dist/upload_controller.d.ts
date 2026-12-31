@@ -37,6 +37,7 @@ interface UploadResult {
 interface UploadError {
   success: false;
   error: string;
+  reason?: string;
 }
 interface UploadSpeed {
   bytesPerSecond: number;
@@ -74,6 +75,11 @@ export declare class UploadCancelledError extends Error {
 }
 export declare class UploadSuspendedError extends Error {
   constructor();
+}
+export declare class UploadRequestError extends Error {
+  readonly status: number;
+  readonly reason?: string | undefined;
+  constructor(message: string, status: number, reason?: string | undefined);
 }
 export declare class Uploader {
   private resumeStore;
@@ -117,7 +123,6 @@ export declare class Uploader {
   private uploadDirectWithXhr;
   private uploadDirectWithFetch;
   private parseDirectResponse;
-  private readDirectError;
   private resumeUpload;
   private fingerprint;
   private checkResume;
@@ -215,6 +220,22 @@ export default class export_default extends Controller<HTMLElement> {
       default: string;
     };
     labelFolderNotAllowed: {
+      type: StringConstructor;
+      default: string;
+    };
+    labelFileEmpty: {
+      type: StringConstructor;
+      default: string;
+    };
+    labelTooManyUploads: {
+      type: StringConstructor;
+      default: string;
+    };
+    labelPageExpired: {
+      type: StringConstructor;
+      default: string;
+    };
+    labelRemoveFailed: {
       type: StringConstructor;
       default: string;
     };
@@ -320,6 +341,10 @@ export default class export_default extends Controller<HTMLElement> {
   labelFileTooLargeValue: string;
   labelFileTypeNotAllowedValue: string;
   labelFolderNotAllowedValue: string;
+  labelFileEmptyValue: string;
+  labelTooManyUploadsValue: string;
+  labelPageExpiredValue: string;
+  labelRemoveFailedValue: string;
   labelSummaryAllCompleteValue: string;
   labelSummaryUploadingValue: string;
   labelSummaryPartialValue: string;
@@ -379,6 +404,8 @@ export default class export_default extends Controller<HTMLElement> {
   private updateProgress;
   private completeUpload;
   private failUpload;
+  private describeError;
+  private describeMaxSize;
   private trackBlobUrl;
   private revokeBlobUrls;
   private removeUpload;
