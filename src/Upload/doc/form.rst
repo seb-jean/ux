@@ -137,6 +137,53 @@ The wildcard covers only the dynamic collection index, so removing or reordering
 another entry does not invalidate the upload. Tokens remain isolated from other
 fields, collections, forms, owners and tenants.
 
+Multi-Step Forms
+----------------
+
+.. versionadded:: 3.10
+
+    The ``input`` option was introduced in Symfony UX 3.10.
+
+A `multi-step form`_ keeps its data in the session between two steps, and an ``UploadedFile`` cannot be stored in a session.
+Set the ``input`` option to ``token`` to store the signed token of the upload instead::
+
+    $builder->add('attachments', UploadType::class, [
+        'uploader' => 'documents',
+        'multiple' => true,
+        'input' => 'token',
+    ]);
+
+The form data is then a ``string``, or a ``list<string>`` with ``multiple``.
+When the user comes back to this step, the field shows the uploaded files again.
+
+When the last step is submitted, get the files from their tokens::
+
+    // src/Controller/ApplicationController.php
+    use Symfony\UX\Upload\Token\UploadTokenHandler;
+
+    public function apply(Request $request, UploadTokenHandler $tokenHandler): Response
+    {
+        $flow = $this->createForm(ApplicationFlowType::class, new Application());
+        $flow->handleRequest($request);
+
+        if ($flow->isSubmitted() && $flow->isValid() && $flow->isFinished()) {
+            foreach ($flow->getData()->attachments as $token) {
+                $upload = $tokenHandler->resolveForLiveTarget($token, 'documents');
+                // ...
+            }
+
+            // ...
+        }
+
+        // ...
+    }
+
+``resolveForLiveTarget()`` returns ``null`` when the token has expired, or when the upload belongs to another user or another uploader.
+Set ``completed_ttl`` and ``form_token_ttl`` to the longest time that a user may take to finish the form.
+
+Validation constraints receive the token, so the ``File`` and ``Image`` constraints do not work with this option.
+Use the ``max_size`` and ``allowed_types`` options, or :ref:`check the content of the file <ux-upload-custom-content-validation>` before its token is issued.
+
 Without JavaScript
 ------------------
 
@@ -203,6 +250,7 @@ Option               Type         Default      Description
 ``show_preview``     ``bool``     ``false``    Render image previews in either layout
 ``compression``      ``bool``     ``false``    Request compression for direct bodies and chunks
 ``multiple``         ``bool``     ``false``    Return a list instead of one value
+``input``            ``string``   ``file``     Form data: the uploaded ``file`` or its signed ``token``
 ``widget_attr``      ``array``    ``[]``       HTML attributes for the UX Upload container
 ``invalid_message``  ``string``   see below    Error shown when the submitted reference is invalid or expired
 ===================  ===========  ===========  ================================================================
@@ -242,4 +290,5 @@ file's item. Field-level failures appear with the form field: Symfony
 transformation and validation errors follow the active form theme, while browser
 feedback with no identifiable file uses the field's client error area.
 
+.. _`multi-step form`: https://symfony.com/doc/current/form/form_flow.html
 .. _`Symfony Form`: https://symfony.com/doc/current/forms.html

@@ -22,10 +22,16 @@ use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\Extension\HttpFoundation\HttpFoundationExtension;
+use Symfony\Component\Form\Flow\DataStorage\SessionDataStorage;
+use Symfony\Component\Form\Flow\FormFlowInterface;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\PreloadedExtension;
 use Symfony\Component\HttpFoundation\File\UploadedFile as HttpUploadedFile;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -38,6 +44,7 @@ use Symfony\UX\Upload\Policy\UploadPolicySigner;
 use Symfony\UX\Upload\Security\UploadContext;
 use Symfony\UX\Upload\Storage\InMemoryStorage;
 use Symfony\UX\Upload\Test\UploadedFileFactory;
+use Symfony\UX\Upload\Tests\Fixtures\Form\ProfileFlowType;
 use Symfony\UX\Upload\Token\UploadTokenHandler;
 use Symfony\UX\Upload\Upload\UploadedFile;
 use Symfony\UX\Upload\Uploader;
@@ -419,6 +426,94 @@ final class UploadTypeTest extends TestCase
         self::assertEquals([$first, $second], $multiple->getData());
     }
 
+    public function testTheTokenInputMapsTheTokenToTheUnderlyingData(): void
+    {
+        $upload = $this->stage('default', 'text/plain', 10, 'ux_upload');
+
+        $single = $this->formFactory->create(UploadType::class, options: ['input' => 'token']);
+        $single->submit($this->payload($upload));
+        self::assertIsString($single->getData());
+        self::assertEquals($upload, $this->tokenHandler->resolveForLiveTarget($single->getData()));
+
+        $multiple = $this->formFactory->create(UploadType::class, options: ['input' => 'token', 'multiple' => true]);
+        $multiple->submit('['.$this->payload($upload).']');
+        self::assertCount(1, $multiple->getData());
+        self::assertIsString($multiple->getData()[0]);
+        self::assertEquals($upload, $this->tokenHandler->resolveForLiveTarget($multiple->getData()[0]));
+    }
+
+    public function testTheTokenInputGivesTheEmptyDataOfFileType(): void
+    {
+        $single = $this->formFactory->create(UploadType::class, options: ['input' => 'token']);
+        $multiple = $this->formFactory->create(UploadType::class, options: ['input' => 'token', 'multiple' => true]);
+
+        $single->submit('');
+        $multiple->submit('');
+
+        self::assertNull($single->getData());
+        self::assertSame([], $multiple->getData());
+    }
+
+    public function testTheTokenInputRendersTheUploadsOfItsField(): void
+    {
+        $upload = $this->stage('default', 'text/plain', 10, 'ux_upload');
+        $token = $this->tokenHandler->generate($upload, new UploadContext(fieldName: 'ux_upload'));
+        $other = $this->tokenHandler->generate($this->stage('default', 'text/plain', 10, 'other'), new UploadContext(fieldName: 'other'));
+
+        $single = $this->formFactory->create(UploadType::class, $token, ['input' => 'token'])->createView();
+        $multiple = $this->formFactory->create(UploadType::class, [$other, $token, 'not a token', new \stdClass()], ['input' => 'token', 'multiple' => true])->createView();
+        $refused = $this->formFactory->create(UploadType::class, $other, ['input' => 'token'])->createView();
+
+        self::assertSame('file.bin', json_decode($single->vars['value'], true, flags: \JSON_THROW_ON_ERROR)['meta']['filename']);
+        $entries = json_decode($multiple->vars['value'], true, flags: \JSON_THROW_ON_ERROR);
+        self::assertCount(1, $entries);
+        self::assertEquals($upload, $this->tokenHandler->resolveForLiveTarget($entries[0]['token']));
+        self::assertSame('', $refused->vars['value']);
+    }
+
+    public function testTheTokenInputRendersAFileSubmittedWithoutJavaScript(): void
+    {
+        $form = $this->nativeFormFactory()->create(UploadType::class, options: ['input' => 'token']);
+
+        $form->submit($this->nativeFile('hello world'));
+
+        $token = json_decode($form->createView()->vars['value'], true, flags: \JSON_THROW_ON_ERROR)['token'];
+        self::assertSame('notes.txt', $this->tokenHandler->resolveForLiveTarget($form->getData())?->getClientOriginalName());
+        self::assertEquals($this->tokenHandler->resolveForLiveTarget($form->getData()), $this->tokenHandler->resolveForLiveTarget($token));
+    }
+
+    public function testTheTokenInputKeepsTheUploadsBetweenTheStepsOfAFormFlow(): void
+    {
+        $upload = $this->stage('default', 'text/plain', 10, 'profile.photos');
+        $request = new Request();
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+        $createFlow = fn (): FormFlowInterface => $this->formFactory->createNamed('profile', ProfileFlowType::class, ['step' => null], [
+            'step_property_path' => '[step]',
+            'data_storage' => new SessionDataStorage('profile', $requestStack),
+        ]);
+
+        $flow = $createFlow();
+        $flow->submit(['photos' => '['.$this->payload($upload).']', 'navigator' => ['next' => '']]);
+        self::assertSame('name', $flow->getStepForm()->getCursor()->getCurrentStep());
+
+        $flow = $createFlow();
+        $flow->submit(['navigator' => ['previous' => '']]);
+        $photos = $flow->getStepForm()->createView()['photos']->vars['value'];
+        self::assertCount(1, json_decode($photos, true, flags: \JSON_THROW_ON_ERROR));
+
+        $flow = $createFlow();
+        $flow->submit(['photos' => $photos, 'navigator' => ['next' => '']]);
+        $flow->getStepForm();
+        $flow = $createFlow();
+        $flow->submit(['name' => 'Jane', 'navigator' => ['finish' => '']]);
+
+        self::assertTrue($flow->isFinished());
+        self::assertCount(1, $flow->getData()['photos']);
+        self::assertEquals($upload, $this->tokenHandler->resolveForLiveTarget($flow->getData()['photos'][0]));
+    }
+
     public function testAMultipleFieldRefusesTheSameUploadTwice(): void
     {
         $upload = $this->stage('default', 'text/plain', 10, 'ux_upload');
@@ -675,6 +770,12 @@ final class UploadTypeTest extends TestCase
     {
         $this->expectException(InvalidOptionsException::class);
         $this->formFactory->create(UploadType::class, options: ['layout' => 'gallery']);
+    }
+
+    public function testRejectsUnknownInput(): void
+    {
+        $this->expectException(InvalidOptionsException::class);
+        $this->formFactory->create(UploadType::class, options: ['input' => 'path']);
     }
 
     public function testPassesTheFolderMessageToTheController(): void

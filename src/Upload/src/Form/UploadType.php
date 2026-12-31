@@ -174,6 +174,20 @@ final class UploadType extends AbstractType
                 throw new TransformationFailedException('The submitted upload payload is invalid.');
             }
         ));
+        if ('token' === $options['input']) {
+            $builder->addModelTransformer(new CallbackTransformer(
+                function (mixed $tokens) use (&$fieldName): UploadedFile|array|null {
+                    return $this->resolveTokens($tokens, $fieldName);
+                },
+                function (UploadedFile|array|null $files): string|array|null {
+                    if (\is_array($files)) {
+                        return array_map($this->generateToken(...), $files);
+                    }
+
+                    return $files ? $this->generateToken($files) : null;
+                }
+            ));
+        }
         // The CSRF listener of the root form runs before its fields are submitted
         $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event): void {
             if (!$event->getData() instanceof HttpUploadedFile && !\is_array($event->getData())) {
@@ -229,7 +243,8 @@ final class UploadType extends AbstractType
 
         if (!\is_string($form->getViewData())) {
             // Files were submitted without JavaScript: render the stored uploads, never the submitted objects
-            $view->vars['value'] = $this->toSubmittedValue($form->getData(), $options['multiple']) ?? '';
+            $files = 'token' === $options['input'] ? $this->resolveTokens($form->getData(), $this->getFieldName($form)) : $form->getData();
+            $view->vars['value'] = $this->toSubmittedValue($files, $options['multiple']) ?? '';
         }
 
         // Pass view vars for the Twig template
@@ -316,6 +331,7 @@ final class UploadType extends AbstractType
             'layout' => 'compact',
             'compression' => false,
             'multiple' => false,
+            'input' => 'file',
             'widget_attr' => [],
             'required' => true,
             // The view data is the signed token, not the file: FileType's "data_class" cannot apply
@@ -354,6 +370,7 @@ final class UploadType extends AbstractType
         $resolver->setAllowedValues('layout', ['compact', 'dropzone']);
         $resolver->setAllowedTypes('compression', 'bool');
         $resolver->setAllowedTypes('multiple', 'bool');
+        $resolver->setAllowedValues('input', ['file', 'token']);
         $resolver->setAllowedTypes('widget_attr', 'array');
         $resolver->setAllowedValues('max_files', static fn (?int $maxFiles): bool => null === $maxFiles || $maxFiles >= 1);
         // 0 means "no limit": the default of a multiple field, as with FileType
@@ -367,7 +384,7 @@ final class UploadType extends AbstractType
         }
 
         $entry = fn (UploadedFile $file): array => [
-            'token' => $this->tokenHandler->generate($file, $this->getUploadContext($file->getFieldName())),
+            'token' => $this->generateToken($file),
             'meta' => [
                 'filename' => $file->getClientOriginalName(),
                 'mimeType' => $file->getMimeType(),
@@ -384,6 +401,23 @@ final class UploadType extends AbstractType
         }
 
         return $value instanceof UploadedFile ? (json_encode($entry($value)) ?: null) : null;
+    }
+
+    private function generateToken(UploadedFile $file): string
+    {
+        return $this->tokenHandler->generate($file, $this->getUploadContext($file->getFieldName()));
+    }
+
+    /**
+     * @return UploadedFile|array<mixed>|null
+     */
+    private function resolveTokens(mixed $tokens, ?string $fieldName): UploadedFile|array|null
+    {
+        if (\is_array($tokens)) {
+            return array_map(fn (mixed $token): UploadedFile|array|null => $this->resolveTokens($token, $fieldName), $tokens);
+        }
+
+        return \is_string($tokens) ? $this->tokenHandler->resolve($tokens, $this->getUploadContext($fieldName)) : null;
     }
 
     /**
