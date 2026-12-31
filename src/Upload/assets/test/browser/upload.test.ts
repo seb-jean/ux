@@ -683,6 +683,18 @@ test('multiple: submits every uploaded file, in order', async ({ page }) => {
     await expectReceived(page, uploads);
 });
 
+test('multiple: submits the files in the order of their items', async ({ page }) => {
+    const [first, second] = [textFile('first.txt', 'first file'), textFile('second.txt', 'second file')];
+    await page.goto('/ux-upload/multiple');
+    await page.locator('.ux-upload__input').setInputFiles([first, second]);
+    await expect(completedItems(page)).toHaveCount(2);
+
+    await page.locator('.ux-upload__list').evaluate((list) => list.append(list.firstElementChild as Element));
+    await page.locator('#upload-submit').click();
+
+    await expectReceived(page, [second, first]);
+});
+
 test('multiple: a card keeps its height when its upload finishes', async ({ page }) => {
     await page.goto('/ux-upload/multiple');
     const held: Route[] = [];

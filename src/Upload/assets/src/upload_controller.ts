@@ -243,6 +243,7 @@ export default class extends Controller<HTMLElement> {
     private targetCache: Map<string, Element> = new Map();
     private lastSummaryText: string | null = null;
     private form: HTMLFormElement | null = null;
+    private listObserver = new MutationObserver(() => this.sortUploads());
 
     connect(): void {
         this.uploader = new Uploader({
@@ -277,7 +278,12 @@ export default class extends Controller<HTMLElement> {
         result.disabled = false;
     }
 
+    listTargetConnected(list: HTMLElement): void {
+        this.listObserver.observe(list, { childList: true });
+    }
+
     disconnect(): void {
+        this.listObserver.disconnect();
         if (this.form) {
             disconnectFormSubmissionGuard(this.form);
             this.form = null;
@@ -1092,6 +1098,20 @@ export default class extends Controller<HTMLElement> {
                 }
             }
             statusText.textContent = text;
+        }
+    }
+
+    /**
+     * Keep the files in the order of their items, which another script may let the user change
+     */
+    private sortUploads(): void {
+        const items = Array.from(this.findTarget('list')?.children ?? []);
+        const position = (fileId: string) => items.indexOf(this.findItem(fileId) as Element);
+        const uploads = Array.from(this.uploads).sort(([a], [b]) => position(a) - position(b));
+
+        if (uploads.map(([fileId]) => fileId).join() !== Array.from(this.uploads.keys()).join()) {
+            this.uploads = new Map(uploads);
+            this.updateResultInput();
         }
     }
 

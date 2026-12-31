@@ -53,6 +53,54 @@ When the endpoint answers 404 with its JSON error, because the token has expired
 
 Removing an in-progress item cancels its pending session instead.
 
+.. _ux-upload-sorting:
+
+Sorting the Files
+-----------------
+
+.. versionadded:: 3.10
+
+    Submitting the files in the order of their items was introduced in Symfony UX 3.10.
+
+A field with ``multiple`` submits its files in the order of their items on the page.
+To let users sort the files, move the items with the script of your choice.
+
+For example, add your own Stimulus controller to the container of the field::
+
+    use Symfony\UX\Upload\Form\UploadType;
+
+    $builder->add('photos', UploadType::class, [
+        'multiple' => true,
+        'layout' => 'dropzone',
+        'show_preview' => true,
+        'widget_attr' => [
+            'data-controller' => 'sortable-files',
+        ],
+    ]);
+
+This controller makes the items sortable with `SortableJS`_:
+
+.. code-block:: javascript
+
+    // assets/controllers/sortable_files_controller.js
+    import { Controller } from '@hotwired/stimulus';
+    import Sortable from 'sortablejs';
+
+    export default class extends Controller {
+        connect() {
+            const list = this.element.querySelector('[data-symfony--ux-upload--upload-target="list"]');
+            // the list also contains the file picker, which must stay in its place
+            this.sortable = new Sortable(list, { draggable: '[data-ux-upload-item]' });
+        }
+
+        disconnect() {
+            this.sortable.destroy();
+        }
+    }
+
+SortableJS does not work with the keyboard.
+To let all users sort the files, also add buttons that move the items.
+
 Standalone ``Uploader``
 -----------------------
 
@@ -203,3 +251,5 @@ For custom frontends:
 second export is available when a custom source needs the same filename
 normalization. After completion, use the returned signed token in the same form
 payload as a selected or dropped file.
+
+.. _`SortableJS`: https://sortablejs.github.io/Sortable/

@@ -186,6 +186,57 @@ describe('UxUploadController: lifecycle', () => {
         });
     });
 
+    describe('order of the files', () => {
+        const names = ['one', 'two', 'three'];
+        const resultValue = JSON.stringify(
+            names.map((name) => ({ token: name, meta: { filename: `${name}.txt`, mimeType: 'text/plain', size: 4 } }))
+        );
+        const tokens = (element: HTMLElement): string[] => {
+            const result = element.querySelector('[data-ux-upload-target="result"]') as HTMLInputElement;
+
+            return JSON.parse(result.value).map((entry: { token: string }) => entry.token);
+        };
+
+        it('follows the items that another script moves', async () => {
+            const element = await mount({ multiple: true, resultValue });
+            const list = element.querySelector('[data-ux-upload-target="list"]') as HTMLElement;
+            const onChange = vi.fn();
+            element.addEventListener('change', onChange);
+
+            list.append(list.firstElementChild as Element);
+            await tick();
+
+            expect(tokens(element)).toEqual(['two', 'three', 'one']);
+            expect(onChange).toHaveBeenCalledOnce();
+        });
+
+        it('ignores the copy of an item that a script shows during a drag', async () => {
+            const element = await mount({ multiple: true, resultValue });
+            const list = element.querySelector('[data-ux-upload-target="list"]') as HTMLElement;
+            const onChange = vi.fn();
+            element.addEventListener('change', onChange);
+
+            list.append((list.firstElementChild as Element).cloneNode(true));
+            await tick();
+
+            expect(tokens(element)).toEqual(names);
+            expect(onChange).not.toHaveBeenCalled();
+        });
+
+        it('follows the items of a list that another script replaced', async () => {
+            const element = await mount({ multiple: true, resultValue });
+            const list = element.querySelector('[data-ux-upload-target="list"]') as HTMLElement;
+            const newList = list.cloneNode(true) as HTMLElement;
+            list.replaceWith(newList);
+            await tick();
+
+            newList.append(newList.firstElementChild as Element);
+            await tick();
+
+            expect(tokens(element)).toEqual(['two', 'three', 'one']);
+        });
+    });
+
     describe('form submission while uploading', () => {
         const startPendingUpload = async (element: HTMLElement): Promise<HTMLElement> => {
             queueResponses(vi.mocked(fetch), [

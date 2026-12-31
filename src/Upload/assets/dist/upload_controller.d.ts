@@ -344,9 +344,11 @@ export default class export_default extends Controller<HTMLElement> {
   private targetCache;
   private lastSummaryText;
   private form;
+  private listObserver;
   connect(): void;
   inputTargetConnected(input: HTMLInputElement): void;
   resultTargetConnected(result: HTMLInputElement): void;
+  listTargetConnected(list: HTMLElement): void;
   disconnect(): void;
   private hydrate;
   selectFiles(event: Event): void;
@@ -384,6 +386,7 @@ export default class export_default extends Controller<HTMLElement> {
   private removeUpload;
   private markCompleted;
   private renderProgress;
+  private sortUploads;
   private updateResultInput;
   private findFileIdByUploadId;
   private addError;

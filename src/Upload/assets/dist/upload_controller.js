@@ -1044,6 +1044,7 @@ var upload_controller_default = class extends Controller {
 	targetCache = /* @__PURE__ */ new Map();
 	lastSummaryText = null;
 	form = null;
+	listObserver = new MutationObserver(() => this.sortUploads());
 	connect() {
 		this.uploader = new Uploader({
 			directUrl: this.directUrlValue || void 0,
@@ -1070,7 +1071,11 @@ var upload_controller_default = class extends Controller {
 	resultTargetConnected(result) {
 		result.disabled = false;
 	}
+	listTargetConnected(list) {
+		this.listObserver.observe(list, { childList: true });
+	}
 	disconnect() {
+		this.listObserver.disconnect();
 		if (this.form) {
 			disconnectFormSubmissionGuard(this.form);
 			this.form = null;
@@ -1577,6 +1582,15 @@ var upload_controller_default = class extends Controller {
 				if (etaStr) text += ` \u00B7 ${etaStr}`;
 			}
 			statusText.textContent = text;
+		}
+	}
+	sortUploads() {
+		const items = Array.from(this.findTarget("list")?.children ?? []);
+		const position = (fileId) => items.indexOf(this.findItem(fileId));
+		const uploads = Array.from(this.uploads).sort(([a], [b]) => position(a) - position(b));
+		if (uploads.map(([fileId]) => fileId).join() !== Array.from(this.uploads.keys()).join()) {
+			this.uploads = new Map(uploads);
+			this.updateResultInput();
 		}
 	}
 	updateResultInput() {
