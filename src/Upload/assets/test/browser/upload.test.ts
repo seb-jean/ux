@@ -557,6 +557,43 @@ const directResponse = (page: Page) =>
 
 const imageFile = (name: string, buffer: Buffer) => ({ name, mimeType: 'image/png', buffer });
 
+for (const { name, renderDelay } of [
+    { name: 'an immediate rendering', renderDelay: 0 },
+    { name: 'a paused rendering', renderDelay: 100 },
+]) {
+    test(`gallery: shows each uploaded file once on a page from the cache of Turbo, with ${name}`, async ({ page }) => {
+        await page.goto('/ux-upload/gallery');
+        const input = page.locator('.ux-upload__input');
+        const uploaded = file('uploaded.txt', 'uploaded');
+        await input.setInputFiles(uploaded);
+        await expect(completedItems(page)).toHaveCount(1);
+        await page.route(
+            (url) => url.pathname === '/_ux/upload',
+            () => {}
+        );
+        await input.setInputFiles(file('interrupted.txt', 'interrupted'));
+        await expect(galleryItems(page)).toHaveCount(2);
+
+        await page.evaluate((renderDelay) => {
+            document.addEventListener('turbo:before-render', (event: any) => {
+                if (renderDelay > 0) {
+                    event.preventDefault();
+                    setTimeout(() => event.detail.resume(), renderDelay);
+                }
+            });
+        }, renderDelay);
+        await page.getByRole('link', { name: 'E2E App' }).click();
+        await expect(input).toHaveCount(0);
+        await page.goBack();
+
+        await expect(galleryItems(page)).toHaveCount(1);
+        await expect(completedItems(page).locator('.ux-upload__name')).toHaveText('uploaded.txt');
+        await expect(page.locator('.ux-upload__dropzone')).toBeVisible();
+        await page.locator('#upload-submit').click();
+        await expectReceived(page, [uploaded]);
+    });
+}
+
 test('validation: refuses a type the field does not accept before sending it', async ({ page }) => {
     await page.goto('/ux-upload/validation');
     const requests = recordUploadRequests(page);
