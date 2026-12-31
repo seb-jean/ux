@@ -1044,6 +1044,8 @@ var upload_controller_default = class extends Controller {
 	targetCache = /* @__PURE__ */ new Map();
 	lastSummaryText = null;
 	form = null;
+	pendingSelections = /* @__PURE__ */ new Set();
+	selectionQueue = Promise.resolve();
 	connect() {
 		this.uploader = new Uploader({
 			directUrl: this.directUrlValue || void 0,
@@ -1085,6 +1087,7 @@ var upload_controller_default = class extends Controller {
 		this.uploads.clear();
 		this.fileByFile.clear();
 		this.fileProgress.clear();
+		this.pendingSelections.clear();
 		this.syncSubmissionBlock();
 	}
 	hydrate() {
@@ -1310,11 +1313,45 @@ var upload_controller_default = class extends Controller {
 	addFiles(files) {
 		if (this.isDisabled()) return;
 		this.clearErrors();
-		const isFull = () => this.maxFilesValue > 0 && this.uploads.size >= this.maxFilesValue;
-		if (isFull()) {
+		if (this.isFull()) {
 			this.addError(this.labelMaxFilesValue);
 			return;
 		}
+		let replacement = null;
+		let isDispatching = true;
+		const event = this.dispatch("pre-add", { detail: {
+			files,
+			waitUntil: (newFiles) => {
+				if (!isDispatching || replacement) throw new Error("waitUntil() can only be called once, while the \"pre-add\" event is dispatched.");
+				replacement = this.resolveFiles(newFiles, files);
+			}
+		} });
+		isDispatching = false;
+		if (event.defaultPrevented) return;
+		if (!replacement && this.pendingSelections.size === 0) {
+			this.addSelection(files);
+			return;
+		}
+		this.pendingSelections.add(files);
+		this.syncSubmissionBlock();
+		this.selectionQueue = Promise.all([replacement ?? files, this.selectionQueue]).then(([newFiles]) => {
+			if (this.pendingSelections.delete(files)) this.addSelection(newFiles);
+		});
+	}
+	async resolveFiles(newFiles, files) {
+		try {
+			const resolved = await newFiles;
+			if (!Array.isArray(resolved) || !resolved.every((file) => file instanceof File)) throw new TypeError("The promise passed to waitUntil() must resolve to an array of files.");
+			return resolved;
+		} catch (error) {
+			console.error(error);
+			return files;
+		}
+	}
+	isFull() {
+		return this.maxFilesValue > 0 && this.uploads.size >= this.maxFilesValue;
+	}
+	addSelection(files) {
 		let leftOut = false;
 		for (const file of files) {
 			const error = this.validateFile(file);
@@ -1322,7 +1359,7 @@ var upload_controller_default = class extends Controller {
 				this.addError(error);
 				continue;
 			}
-			if (isFull()) {
+			if (this.isFull()) {
 				leftOut = true;
 				continue;
 			}
@@ -1696,7 +1733,7 @@ var upload_controller_default = class extends Controller {
 	syncSubmissionBlock() {
 		const input = this.findTarget("input");
 		if (!input) return;
-		const inProgress = Array.from(this.uploads.keys()).some((fileId) => {
+		const inProgress = this.pendingSelections.size > 0 || Array.from(this.uploads.keys()).some((fileId) => {
 			const status = this.findItem(fileId)?.dataset.status;
 			return status === "uploading" || status === "paused";
 		});

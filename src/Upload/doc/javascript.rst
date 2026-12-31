@@ -40,6 +40,74 @@ The controller also emits ``add``, ``start``, ``init``, ``chunk``, ``error``,
 same prefix. The ``init`` detail contains ``uploadId``, ``fileId`` and a
 ``resumable`` boolean.
 
+Transforming Files Before They Are Added
+----------------------------------------
+
+.. versionadded:: 3.10
+
+    The ``pre-add`` event was introduced in Symfony UX 3.10.
+
+Each time the user selects, drops or pastes files, the controller dispatches the ``symfony--ux-upload--upload:pre-add`` event before it checks, previews and uploads them.
+``event.detail.files`` is an array of the ``File`` objects.
+A listener can:
+
+* pass a promise to ``event.detail.waitUntil()``: the ``File`` objects that the promise resolves to are added instead. There can be fewer, more or other files. Call it once, before the listener returns. It also accepts an array of files;
+* call ``event.preventDefault()``: no file is added.
+
+The ``max_size``, ``allowed_types`` and ``max_files`` options apply to the new files.
+A photo that is too large is accepted if the listener makes it small enough.
+
+While a promise is pending, the form cannot be submitted.
+If the promise rejects, or resolves to anything other than an array of ``File`` objects, the selected files are added and the error is logged to the console.
+
+For example, this controller resizes the photos in the browser:
+
+.. code-block:: javascript
+
+    // assets/controllers/photo_resize_controller.js
+    import { Controller } from '@hotwired/stimulus';
+
+    const MAX_DIMENSION = 2000;
+
+    export default class extends Controller {
+        resize(event) {
+            event.detail.waitUntil(this.resizeAll(event.detail.files));
+        }
+
+        async resizeAll(files) {
+            const resized = [];
+            // one at a time: a decoded photo can take a hundred megabytes of memory
+            for (const file of files) {
+                resized.push('image/jpeg' === file.type ? await this.resizePhoto(file) : file);
+            }
+
+            return resized;
+        }
+
+        async resizePhoto(file) {
+            const photo = await createImageBitmap(file);
+            const scale = Math.min(1, MAX_DIMENSION / Math.max(photo.width, photo.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(photo.width * scale);
+            canvas.height = Math.round(photo.height * scale);
+            canvas.getContext('2d').drawImage(photo, 0, 0, canvas.width, canvas.height);
+            photo.close();
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+
+            return new File([blob], file.name, { type: 'image/jpeg' });
+        }
+    }
+
+Add it to the container of the field::
+
+    $builder->add('photos', UploadType::class, [
+        'multiple' => true,
+        'widget_attr' => [
+            'data-controller' => 'photo-resize',
+            'data-action' => 'symfony--ux-upload--upload:pre-add->photo-resize#resize',
+        ],
+    ]);
+
 Removing a File
 ---------------
 

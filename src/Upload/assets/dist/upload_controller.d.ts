@@ -344,6 +344,8 @@ export default class export_default extends Controller<HTMLElement> {
   private targetCache;
   private lastSummaryText;
   private form;
+  private pendingSelections;
+  private selectionQueue;
   connect(): void;
   inputTargetConnected(input: HTMLInputElement): void;
   resultTargetConnected(result: HTMLInputElement): void;
@@ -368,6 +370,9 @@ export default class export_default extends Controller<HTMLElement> {
   private removeDropzoneActive;
   private isDisabled;
   private addFiles;
+  private resolveFiles;
+  private isFull;
+  private addSelection;
   private createUploadItem;
   private updateItemDisplay;
   private syncItemActions;
