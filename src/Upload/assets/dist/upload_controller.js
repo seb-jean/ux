@@ -1063,6 +1063,10 @@ var upload_controller_default = class extends Controller {
 		this.syncRequired();
 		this.form = this.element.closest("form");
 		if (this.form) connectFormSubmissionGuard(this.form);
+		if (this.hasInputTarget && this.inputTarget.files?.length) {
+			this.addFiles(Array.from(this.inputTarget.files));
+			this.inputTarget.value = "";
+		}
 	}
 	inputTargetConnected(input) {
 		input.removeAttribute("name");

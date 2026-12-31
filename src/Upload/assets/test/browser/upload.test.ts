@@ -28,6 +28,26 @@ test('uploads a single file and writes the completion token back', async ({ page
     await expect(page.locator('.ux-upload input[type="hidden"]')).toHaveValue(/"token"/);
 });
 
+test('uploads a file chosen before the JavaScript of the page runs', async ({ page }) => {
+    let runJavaScript!: () => void;
+    const javaScriptMayRun = new Promise<void>((resolve) => {
+        runJavaScript = resolve;
+    });
+    await page.route('**/*.js', async (route) => {
+        await javaScriptMayRun;
+        await route.continue();
+    });
+    await page.goto('/ux-upload/', { waitUntil: 'commit' });
+    const input = page.locator('.ux-upload__input');
+
+    await input.setInputFiles(file('early.txt', 'early file'));
+    runJavaScript();
+
+    await expect(page.locator('.ux-upload__item[data-status="completed"]')).toBeVisible();
+    await expect(page.locator('.ux-upload input[type="hidden"]')).toHaveValue(/"token"/);
+    expect(await input.evaluate((element: HTMLInputElement) => element.files?.length)).toBe(0);
+});
+
 test('uploads several files at once', async ({ page }) => {
     await page.goto('/ux-upload/multiple');
 
