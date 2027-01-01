@@ -864,26 +864,30 @@ function connectFormSubmissionGuard(form) {
 				return;
 			}
 			guard.submitting = true;
-			form.classList.add("ux-upload-form--submitting");
-			form.setAttribute("aria-busy", "true");
-			queueMicrotask(() => {
-				if (event.defaultPrevented) {
-					guard.submitting = false;
-					form.classList.remove("ux-upload-form--submitting");
-					form.removeAttribute("aria-busy");
+			setTimeout(() => {
+				if (event.defaultPrevented) guard.submitting = false;
+				else if (guard.submitting) {
+					form.classList.add("ux-upload-form--submitting");
+					form.setAttribute("aria-busy", "true");
 				}
 			});
+		},
+		release: () => {
+			guard.submitting = false;
+			form.classList.remove("ux-upload-form--submitting");
+			form.removeAttribute("aria-busy");
 		}
 	};
 	formSubmissionGuards.set(form, guard);
 	form.addEventListener("submit", guard.listener);
+	window.addEventListener("pagehide", guard.release);
 }
 function disconnectFormSubmissionGuard(form) {
 	const guard = formSubmissionGuards.get(form);
 	if (!guard || --guard.controllers > 0) return;
 	form.removeEventListener("submit", guard.listener);
-	form.classList.remove("ux-upload-form--submitting");
-	form.removeAttribute("aria-busy");
+	window.removeEventListener("pagehide", guard.release);
+	guard.release();
 	formSubmissionGuards.delete(form);
 }
 var upload_controller_default = class extends Controller {

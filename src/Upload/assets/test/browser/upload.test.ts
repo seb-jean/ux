@@ -80,15 +80,18 @@ test('shows only the actions that apply to a completed item', async ({ page }) =
 test('prevents a second immediate form submission', async ({ page }) => {
     await page.goto('/ux-upload/');
 
-    const state = await page.evaluate(() => {
+    const state = await page.evaluate(async () => {
         const form = document.querySelector('form') as HTMLFormElement;
         const submitter = form.querySelector('button[type="submit"]') as HTMLButtonElement;
         const first = new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter });
         const second = new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter });
+        const firstAccepted = form.dispatchEvent(first);
+        const secondAccepted = form.dispatchEvent(second);
+        await new Promise((resolve) => setTimeout(resolve));
 
         return {
-            firstAccepted: form.dispatchEvent(first),
-            secondAccepted: form.dispatchEvent(second),
+            firstAccepted,
+            secondAccepted,
             secondPrevented: second.defaultPrevented,
             busy: form.getAttribute('aria-busy'),
         };
@@ -98,6 +101,23 @@ test('prevents a second immediate form submission', async ({ page }) => {
     expect(state.busy).toBe('true');
     expect(state.secondAccepted).toBe(false);
     expect(state.secondPrevented).toBe(true);
+});
+
+test('lets the form be submitted again when another listener handles the submission', async ({ page }) => {
+    await page.goto('/ux-upload/manual');
+    // Turbo does the same: it cancels the event from the document, then submits the form itself
+    await page.evaluate(() => {
+        document.addEventListener('submit', (event) => {
+            event.preventDefault();
+            document.body.dataset.submissions = String(Number(document.body.dataset.submissions ?? 0) + 1);
+        });
+    });
+
+    await page.locator('#upload-submit').click();
+    await page.locator('#upload-submit').click();
+
+    await expect(page.locator('body')).toHaveAttribute('data-submissions', '2');
+    await expect(page.locator('form')).not.toHaveAttribute('aria-busy');
 });
 
 test('optional styles follow the application color scheme', async ({ page }) => {

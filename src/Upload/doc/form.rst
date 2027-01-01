@@ -172,7 +172,7 @@ Repeated Submission
 While a form submission is in progress, the Stimulus controller marks the form
 with ``aria-busy="true"`` and ignores another submit event. The guard is shared
 by all upload fields in the form and is released when another listener cancels
-the submission or the controller disconnects.
+the submission, the user leaves the page or the controller disconnects.
 
 This is user-interface protection, not a server guarantee. Browser retries,
 proxies and concurrent requests can still submit the same signed value. Keep
