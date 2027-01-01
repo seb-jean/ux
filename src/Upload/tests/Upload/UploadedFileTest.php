@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile as HttpUploadedFile;
 use Symfony\UX\Upload\Exception\UploadException;
+use Symfony\UX\Upload\Storage\InMemoryStorage;
 use Symfony\UX\Upload\Storage\StorageInterface;
 use Symfony\UX\Upload\Upload\UploadedFile;
 use Symfony\UX\Upload\Upload\UploadedFileAccess;
@@ -128,6 +129,62 @@ final class UploadedFileTest extends TestCase
         $stream = $upload->openStream();
         self::assertSame('data', stream_get_contents($stream));
         fclose($stream);
+    }
+
+    public function testWithContentReplacesTheStoredBytes(): void
+    {
+        $storage = new InMemoryStorage();
+        $upload = $this->upload($storage)->withContent('new content');
+
+        self::assertSame('new content', $storage->read($upload->getStoragePath()));
+        self::assertSame('new content', file_get_contents($upload->getPathname()));
+        self::assertSame(11, $upload->getSize());
+        self::assertNull($upload->getChecksum());
+        self::assertNull($upload->getChecksumAlgorithm());
+    }
+
+    public function testWithContentUpdatesTheChecksumAndKeepsTheOtherMetadata(): void
+    {
+        $upload = new UploadedFile(
+            '0123456789abcdef0123456789abcdef',
+            'photos',
+            '.tmp/completed/2000000000-0123456789abcdef0123456789abcdef.txt',
+            'document.txt',
+            'text/plain',
+            4,
+            new \DateTimeImmutable('2026-01-01T00:00:00+00:00'),
+            new \DateTimeImmutable()->modify('+1 hour'),
+            hash('sha384', 'data'),
+            'sha384',
+            'owner-1',
+            'tenant-1',
+            'avatar',
+            new UploadedFileAccess(new InMemoryStorage()),
+        );
+
+        $replaced = $upload->withContent('new content');
+
+        self::assertSame(hash('sha384', 'new content'), $replaced->getChecksum());
+        self::assertSame('sha384', $replaced->getChecksumAlgorithm());
+        self::assertSame($upload->getId(), $replaced->getId());
+        self::assertSame('photos', $replaced->getUploaderName());
+        self::assertSame($upload->getStoragePath(), $replaced->getStoragePath());
+        self::assertSame('document.txt', $replaced->getClientOriginalName());
+        self::assertSame('text/plain', $replaced->getMimeType());
+        self::assertSame($upload->getCreatedAt(), $replaced->getCreatedAt());
+        self::assertSame($upload->getExpiresAt(), $replaced->getExpiresAt());
+        self::assertSame('owner-1', $replaced->getOwnerId());
+        self::assertSame('tenant-1', $replaced->getTenantId());
+        self::assertSame('avatar', $replaced->getFieldName());
+    }
+
+    public function testTheContentOfADetachedUploadCannotBeReplaced(): void
+    {
+        $upload = $this->detachedUpload();
+
+        $this->expectException(UploadException::class);
+        $this->expectExceptionMessage('detached');
+        $upload->withContent('new content');
     }
 
     public function testIsAnHttpFoundationUploadedFile(): void

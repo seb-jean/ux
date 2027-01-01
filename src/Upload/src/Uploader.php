@@ -385,6 +385,7 @@ final class Uploader implements UploaderInterface
                 $completed = $event->getUpload();
                 $metadata['completedPath'] = $completed->getStoragePath();
                 $metadata['completedMimeType'] = $completed->getMimeType();
+                $metadata['completedSize'] = $completed->getSize();
                 $metadata['completedChecksum'] = $completed->getChecksum();
                 $metadata['completedChecksumAlgorithm'] = $completed->getChecksumAlgorithm();
                 $metadata['expiresAt'] = $completedExpiresAt;
@@ -481,6 +482,9 @@ final class Uploader implements UploaderInterface
             }
         }
 
+        // sessions completed by a previous version only have the declared size
+        $size = $metadata['completedSize'] ?? $metadata['fileSize'];
+
         return new UploadedFile(
             id: $uploadId,
             uploader: isset($metadata['uploader']) && \is_string($metadata['uploader']) ? $metadata['uploader'] : $this->name,
@@ -489,7 +493,7 @@ final class Uploader implements UploaderInterface
             mimeType: isset($metadata['completedMimeType']) && \is_string($metadata['completedMimeType'])
                 ? $metadata['completedMimeType']
                 : (\is_string($metadata['mimeType'] ?? null) ? $metadata['mimeType'] : 'application/octet-stream'),
-            size: \is_int($metadata['fileSize']) ? $metadata['fileSize'] : throw new ValidationException('Invalid completed upload size metadata.'),
+            size: \is_int($size) ? $size : throw new ValidationException('Invalid completed upload size metadata.'),
             createdAt: new \DateTimeImmutable()->setTimestamp(\is_int($metadata['createdAt']) ? $metadata['createdAt'] : throw new ValidationException('Invalid completed upload creation metadata.')),
             expiresAt: new \DateTimeImmutable()->setTimestamp(\is_int($metadata['expiresAt']) ? $metadata['expiresAt'] : throw new ValidationException('Invalid completed upload expiry metadata.')),
             checksum: isset($metadata['completedChecksum']) && \is_string($metadata['completedChecksum']) ? $metadata['completedChecksum'] : null,

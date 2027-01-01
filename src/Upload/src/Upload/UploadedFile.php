@@ -233,6 +233,35 @@ final class UploadedFile extends HttpUploadedFile
         $this->access->delete($this->id, $this->path);
     }
 
+    /**
+     * Replace the temporary bytes and return the upload with their size and checksum.
+     */
+    public function withContent(string $content): self
+    {
+        if (null === $this->access) {
+            throw new UploadException(\sprintf('Completed upload "%s" is detached from its temporary storage.', $this->id));
+        }
+
+        $this->access->write($this->path, $content);
+
+        return new self(
+            $this->id,
+            $this->uploader,
+            $this->path,
+            $this->getClientOriginalName(),
+            $this->getMimeType(),
+            \strlen($content),
+            $this->createdAt,
+            $this->expiresAt,
+            null !== $this->checksumAlgorithm ? hash($this->checksumAlgorithm, $content) : null,
+            $this->checksumAlgorithm,
+            $this->ownerId,
+            $this->tenantId,
+            $this->fieldName,
+            $this->access,
+        );
+    }
+
     private static function createLocalFile(): string
     {
         $path = tempnam(sys_get_temp_dir(), 'ux_upload_');

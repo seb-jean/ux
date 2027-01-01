@@ -3,6 +3,7 @@
 ## 3.10.0
 
 - Add the `policy_ttl` option to set how long the upload policy of a rendered field stays valid
+- Add `UploadedFile::withContent()` to replace the content of an upload in a listener of `UploadAssembledEvent`
 
 ## 3.9.1
 

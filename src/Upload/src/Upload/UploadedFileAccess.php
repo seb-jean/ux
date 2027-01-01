@@ -55,6 +55,11 @@ final class UploadedFileAccess
         }
     }
 
+    public function write(string $path, string $content): void
+    {
+        $this->storage->write($path, $content);
+    }
+
     public function delete(string $uploadId, string $path): void
     {
         $this->storage->delete($path);
