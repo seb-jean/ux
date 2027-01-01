@@ -2366,25 +2366,29 @@ var PollingDirector_default = class {
 	isPollingActive = true;
 	polls;
 	pollingIntervals = [];
+	missedPolls = /* @__PURE__ */ new Set();
 	constructor(component) {
 		this.component = component;
 	}
-	addPoll(actionName, duration) {
+	addPoll(actionName, duration, keepAlive = false) {
 		this.polls.push({
 			actionName,
-			duration
+			duration,
+			keepAlive
 		});
-		if (this.isPollingActive) this.initiatePoll(actionName, duration);
+		if (this.isPollingActive) this.initiatePoll(actionName, duration, keepAlive);
 	}
 	startAllPolling() {
 		if (this.isPollingActive) return;
 		this.isPollingActive = true;
-		this.polls.forEach(({ actionName, duration }) => {
-			this.initiatePoll(actionName, duration);
+		this.polls.forEach(({ actionName, duration, keepAlive }) => {
+			this.initiatePoll(actionName, duration, keepAlive);
 		});
 	}
 	stopAllPolling() {
 		this.isPollingActive = false;
+		document.removeEventListener("visibilitychange", this.onVisibilityChange);
+		this.missedPolls = /* @__PURE__ */ new Set();
 		this.pollingIntervals.forEach((interval) => {
 			clearInterval(interval);
 		});
@@ -2395,7 +2399,14 @@ var PollingDirector_default = class {
 		this.polls = [];
 		this.startAllPolling();
 	}
-	initiatePoll(actionName, duration) {
+	onVisibilityChange = () => {
+		if (document.hidden || !this.missedPolls.size) return;
+		const missedPolls = this.missedPolls;
+		this.stopAllPolling();
+		this.startAllPolling();
+		missedPolls.forEach((callback) => callback());
+	};
+	initiatePoll(actionName, duration, keepAlive) {
 		let callback;
 		if (actionName === "$render") callback = () => {
 			this.component.render();
@@ -2404,9 +2415,14 @@ var PollingDirector_default = class {
 			this.component.action(actionName, {}, 0);
 		};
 		const timer = window.setInterval(() => {
+			if (document.hidden && !keepAlive) {
+				this.missedPolls.add(callback);
+				return;
+			}
 			callback();
 		}, duration);
 		this.pollingIntervals.push(timer);
+		document.addEventListener("visibilitychange", this.onVisibilityChange);
 	}
 };
 var PollingPlugin_default = class {
@@ -2426,8 +2442,8 @@ var PollingPlugin_default = class {
 			this.initializePolling();
 		});
 	}
-	addPoll(actionName, duration) {
-		this.pollingDirector.addPoll(actionName, duration);
+	addPoll(actionName, duration, keepAlive = false) {
+		this.pollingDirector.addPoll(actionName, duration, keepAlive);
 	}
 	clearPolling() {
 		this.pollingDirector.clearPolling();
@@ -2438,15 +2454,19 @@ var PollingPlugin_default = class {
 		const rawPollConfig = this.element.dataset.poll;
 		parseDirectives(rawPollConfig || "$render").forEach((directive) => {
 			let duration = 2e3;
+			let keepAlive = false;
 			directive.modifiers.forEach((modifier) => {
 				switch (modifier.name) {
 					case "delay":
 						if (modifier.value) duration = Number.parseInt(modifier.value);
 						break;
+					case "keep-alive":
+						keepAlive = true;
+						break;
 					default: console.warn(`Unknown modifier "${modifier.name}" in data-poll "${rawPollConfig}".`);
 				}
 			});
-			this.addPoll(directive.action, duration);
+			this.addPoll(directive.action, duration, keepAlive);
 		});
 	}
 };

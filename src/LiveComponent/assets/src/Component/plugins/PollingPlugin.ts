@@ -24,8 +24,8 @@ export default class implements PluginInterface {
         });
     }
 
-    addPoll(actionName: string, duration: number): void {
-        this.pollingDirector.addPoll(actionName, duration);
+    addPoll(actionName: string, duration: number, keepAlive = false): void {
+        this.pollingDirector.addPoll(actionName, duration, keepAlive);
     }
 
     clearPolling(): void {
@@ -44,6 +44,7 @@ export default class implements PluginInterface {
 
         directives.forEach((directive) => {
             let duration = 2000;
+            let keepAlive = false;
 
             directive.modifiers.forEach((modifier) => {
                 switch (modifier.name) {
@@ -53,12 +54,16 @@ export default class implements PluginInterface {
                         }
 
                         break;
+                    case 'keep-alive':
+                        keepAlive = true;
+
+                        break;
                     default:
                         console.warn(`Unknown modifier "${modifier.name}" in data-poll "${rawPollConfig}".`);
                 }
             });
 
-            this.addPoll(directive.action, duration);
+            this.addPoll(directive.action, duration, keepAlive);
         });
     }
 }
