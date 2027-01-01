@@ -47,6 +47,9 @@ describe('UxUploadController: basics', () => {
             expect(form.dispatchEvent(first)).toBe(true);
             expect(form.dispatchEvent(second)).toBe(false);
             expect(second.defaultPrevented).toBe(true);
+
+            await tick();
+
             expect(form.classList.contains('ux-upload-form--submitting')).toBe(true);
             expect(form.getAttribute('aria-busy')).toBe('true');
         });
@@ -63,6 +66,22 @@ describe('UxUploadController: basics', () => {
 
             expect(form.dispatchEvent(first)).toBe(true);
             expect(form.dispatchEvent(second)).toBe(false);
+        });
+
+        it('releases the form when the page is left, as the back/forward cache restores it', async () => {
+            const form = document.createElement('form');
+            form.append(createFullControllerElement());
+            container.appendChild(form);
+
+            await tick();
+
+            form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
+            await tick();
+            window.dispatchEvent(new Event('pagehide'));
+
+            expect(form.classList.contains('ux-upload-form--submitting')).toBe(false);
+            expect(form.hasAttribute('aria-busy')).toBe(false);
+            expect(form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))).toBe(true);
         });
 
         it('does not lock a form when submission was already cancelled', async () => {

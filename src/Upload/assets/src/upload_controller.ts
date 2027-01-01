@@ -42,6 +42,7 @@ interface FormSubmissionGuard {
     controllers: number;
     submitting: boolean;
     listener: (event: SubmitEvent) => void;
+    release: () => void;
 }
 
 const formSubmissionGuards = new WeakMap<HTMLFormElement, FormSubmissionGuard>();
@@ -73,21 +74,29 @@ function connectFormSubmissionGuard(form: HTMLFormElement): void {
             }
 
             guard.submitting = true;
-            form.classList.add('ux-upload-form--submitting');
-            form.setAttribute('aria-busy', 'true');
 
-            queueMicrotask(() => {
+            // The next listeners, such as the one of Turbo on the document, may still cancel the submission.
+            // A microtask would be too early: on a real click, the browser runs them between two listeners.
+            setTimeout(() => {
                 if (event.defaultPrevented) {
                     guard.submitting = false;
-                    form.classList.remove('ux-upload-form--submitting');
-                    form.removeAttribute('aria-busy');
+                } else if (guard.submitting) {
+                    form.classList.add('ux-upload-form--submitting');
+                    form.setAttribute('aria-busy', 'true');
                 }
             });
+        },
+        release: (): void => {
+            guard.submitting = false;
+            form.classList.remove('ux-upload-form--submitting');
+            form.removeAttribute('aria-busy');
         },
     };
 
     formSubmissionGuards.set(form, guard);
     form.addEventListener('submit', guard.listener);
+    // The back/forward cache restores the page as it was left
+    window.addEventListener('pagehide', guard.release);
 }
 
 function disconnectFormSubmissionGuard(form: HTMLFormElement): void {
@@ -97,8 +106,8 @@ function disconnectFormSubmissionGuard(form: HTMLFormElement): void {
     }
 
     form.removeEventListener('submit', guard.listener);
-    form.classList.remove('ux-upload-form--submitting');
-    form.removeAttribute('aria-busy');
+    window.removeEventListener('pagehide', guard.release);
+    guard.release();
     formSubmissionGuards.delete(form);
 }
 
