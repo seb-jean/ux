@@ -94,6 +94,22 @@ Enjoy your server-sent native notifications!
 .. figure:: ./native-notification-example.png
    :alt: Example of a native notification
 
+Keeping the Connection Across Pages
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+With `Symfony UX Turbo`_, each page opens its own connection to the hub, even when it listens to the same topics as the previous page.
+To keep the connection open when Turbo Drive goes from one page to another, call ``stream_notifications()`` in an element that has an ``id`` and the ``data-turbo-permanent`` attribute:
+
+.. code-block:: html+twig
+
+    <div id="flash-sales-notifications" data-turbo-permanent>
+        {{ stream_notifications(['/chat/flash-sales']) }}
+    </div>
+
+Turbo matches permanent elements across pages by their ``id`` only, and keeps the element of the previous page.
+Derive the ``id`` from the topics, and from the user when the topics depend on the user.
+Otherwise, a page that listens to other topics keeps the topics of the previous page.
+
 Extend the Stimulus Controller
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -122,16 +138,21 @@ custom Stimulus controller:
         }
 
         _onConnect(event) {
-            // Event sources have just been created
+            // Event sources have just been created, or kept by a permanent element
             console.log(event.detail.eventSources);
 
             event.detail.eventSources.forEach((eventSource) => {
-                eventSource.addEventListener('message', (event) => {
-                    console.log(event); // You can add custom behavior on each event source
-                });
+                eventSource.addEventListener('message', this._onMessage);
             });
         }
+
+        _onMessage(event) {
+            console.log(event); // You can add custom behavior on each event source
+        }
     }
+
+Always pass the same function to ``addEventListener()``, like ``_onMessage`` here.
+The ``notify:connect`` event is dispatched each time the controller connects, and a permanent element keeps its event sources: a new function would be added again on each page.
 
 Then in your render call, add your controller as an HTML attribute:
 
@@ -175,3 +196,4 @@ https://symfony.com/doc/current/contributing/code/bc.html
 .. _`native notifications`: https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API/Using_the_Notifications_API
 .. _`@symfony/ux-notify npm package`: https://www.npmjs.com/package/@symfony/ux-notify
 .. _`Symfony Reprise`: https://github.com/symfony/reprise
+.. _`Symfony UX Turbo`: https://symfony.com/bundles/ux-turbo/current/index.html
