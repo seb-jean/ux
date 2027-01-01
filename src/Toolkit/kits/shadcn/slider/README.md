@@ -24,6 +24,26 @@ An input where the user selects a value from within a given range.
 <twig:Slider name="range" min="0" max="100" step="5" value="25,50" labels="Min,Max" class="mx-auto w-full max-w-xs" />
 ```
 
+### Separate Names
+
+With several thumbs, `[]` is added to the `name` and the values are submitted as a list. Give one name per thumb to submit each value on its own:
+
+```twig {"preview":true}
+<twig:Slider name="age[from],age[to]" min="18" max="99" value="25,40" labels="Minimum age,Maximum age" class="mx-auto w-full max-w-xs" />
+```
+
+In a Symfony form, read the names and the values from the two fields:
+
+```twig
+<twig:Slider
+    :name="[field_name(form.age.from), field_name(form.age.to)]"
+    :value="[field_value(form.age.from), field_value(form.age.to)]"
+    min="18"
+    max="99"
+    labels="Minimum age,Maximum age"
+/>
+```
+
 ### Multiple Thumbs
 
 ```twig {"preview":true}

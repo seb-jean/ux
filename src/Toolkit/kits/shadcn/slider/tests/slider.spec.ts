@@ -18,6 +18,22 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
     await page.mouse.up();
 }
 
+async function recordEvents(page: Page): Promise<() => Promise<string[]>> {
+    const events = await page.evaluateHandle(() => {
+        const events: string[] = [];
+        for (const type of ['input', 'change']) {
+            document.addEventListener(type, ({ target }) => {
+                const { name, value } = target as HTMLInputElement;
+                events.push(`${type} ${name} ${value}`);
+            });
+        }
+
+        return events;
+    });
+
+    return () => events.jsonValue();
+}
+
 describeRecipe('shadcn/slider', () => {
     testState('drags the thumb with the mouse', {
         example: 'default',
@@ -164,6 +180,57 @@ describeRecipe('shadcn/slider', () => {
         await expect(max).toHaveAttribute('aria-valuenow', '55');
         await expect(page.locator('input[name="range[]"]').first()).toHaveValue('20');
         await expect(page.locator('input[name="range[]"]').last()).toHaveValue('55');
+    });
+
+    test('submits each thumb under its own name', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/slider/separate-names');
+        await page.getByRole('slider', { name: 'Maximum age' }).focus();
+
+        await page.keyboard.press('ArrowRight');
+
+        await expect(page.locator('input[name="age[from]"]')).toHaveValue('25');
+        await expect(page.locator('input[name="age[to]"]')).toHaveValue('41');
+    });
+
+    test('dispatches the input and change events from the hidden input of the thumb', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/slider/separate-names');
+        const events = await recordEvents(page);
+        await page.getByRole('slider', { name: 'Minimum age' }).focus();
+
+        await page.keyboard.press('ArrowLeft');
+
+        expect(await events()).toEqual(['input age[from] 24', 'change age[from] 24']);
+    });
+
+    test('dispatches the change event once the thumb is released', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/slider/separate-names');
+        const events = await recordEvents(page);
+        const thumb = page.getByRole('slider', { name: 'Minimum age' });
+        const track = page.locator('[data-slot="slider-track"]');
+
+        await drag(page, await pointAt(thumb, 0.5), await pointAt(track, 0.02));
+        // the second press does not move the thumb
+        await page.mouse.down();
+        await page.mouse.up();
+
+        expect(await events()).toEqual(['input age[from] 22', 'input age[from] 20', 'change age[from] 20']);
+    });
+
+    test('ends the drag when the browser cancels the pointer', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/slider/separate-names');
+        const events = await recordEvents(page);
+        const thumb = page.getByRole('slider', { name: 'Minimum age' });
+        const track = page.locator('[data-slot="slider-track"]');
+        const from = await pointAt(thumb, 0.5);
+        const to = await pointAt(track, 0);
+
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y);
+        await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointercancel')));
+        await page.mouse.move(from.x, from.y);
+
+        expect(await events()).toEqual(['input age[from] 18', 'change age[from] 18']);
     });
 
     test('keeps the thumbs of a range from crossing each other', async ({ page, gotoExample }) => {

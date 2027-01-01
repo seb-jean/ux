@@ -11,6 +11,7 @@ export default class extends Controller {
 
     connect() {
         this._activeThumb = null;
+        this._changedInput = null;
         this._abortController = new AbortController();
         const { signal } = this._abortController;
 
@@ -37,6 +38,7 @@ export default class extends Controller {
         const { signal } = this._dragAbortController;
         window.addEventListener('pointermove', (e) => this._onPointerMove(e), { signal });
         window.addEventListener('pointerup', () => this._onPointerUp(), { signal });
+        window.addEventListener('pointercancel', () => this._onPointerUp(), { signal });
     }
 
     _onThumbDown(event, index) {
@@ -69,6 +71,7 @@ export default class extends Controller {
         this._activeThumb = null;
         this._dragAbortController?.abort();
         this._dragAbortController = null;
+        this._dispatchChange();
     }
 
     _onThumbKey(event, index) {
@@ -102,6 +105,7 @@ export default class extends Controller {
         }
         event.preventDefault();
         this._setThumbValue(index, next);
+        this._dispatchChange();
     }
 
     _pointerRatio(event) {
@@ -150,10 +154,16 @@ export default class extends Controller {
         if (index > 0) value = Math.max(value, values[index - 1]);
         if (index < values.length - 1) value = Math.min(value, values[index + 1]);
         if (values[index] === value) return;
-        this.inputTargets[index].value = value;
+        this._changedInput = this.inputTargets[index];
+        this._changedInput.value = value;
         this.update();
-        this.element.dispatchEvent(new Event('input', { bubbles: true }));
-        this.element.dispatchEvent(new Event('change', { bubbles: true }));
+        this._changedInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // Like a native range input, a drag dispatches "input" while it moves and "change" once it ends.
+    _dispatchChange() {
+        this._changedInput?.dispatchEvent(new Event('change', { bubbles: true }));
+        this._changedInput = null;
     }
 
     update() {

@@ -17,6 +17,8 @@
 - [Shadcn] Fix `Sidebar` failing to initialize when its persistence cookie contains a malformed percent-encoded value
 - [Shadcn] Fix `questionnaire` moving to the next question, or submitting the form, on the `Enter` that confirms an IME conversion
 - [Shadcn] Fix `combobox` selecting the highlighted item on the `Enter` that confirms an IME conversion, and closing on the `Escape` that cancels it
+- [Shadcn] Accept one field name per thumb in `Slider`, so that each value of a range can be submitted on its own
+- [Shadcn] Fix `Slider` not updating Live Components, and dispatch `change` once per drag, like a native range input
 
 ## 3.9.1
 
