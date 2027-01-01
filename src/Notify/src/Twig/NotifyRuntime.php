@@ -12,7 +12,9 @@
 namespace Symfony\UX\Notify\Twig;
 
 use Symfony\Component\Mercure\HubInterface;
+use Symfony\Component\Mercure\HubRegistry;
 use Symfony\Component\Mercure\ProtocolVersion;
+use Symfony\Component\Mercure\Twig\MercureExtension;
 use Symfony\UX\StimulusBundle\Helper\StimulusHelper;
 use Twig\Extension\RuntimeExtensionInterface;
 
@@ -24,6 +26,8 @@ final class NotifyRuntime implements RuntimeExtensionInterface
     public function __construct(
         private HubInterface $hub,
         private StimulusHelper $stimulusHelper,
+        private ?HubRegistry $hubRegistry = null,
+        private ?MercureExtension $mercure = null,
     ) {
     }
 
@@ -42,6 +46,11 @@ final class NotifyRuntime implements RuntimeExtensionInterface
             $values['protocolVersion'] = ProtocolVersion::V1->value;
         }
 
+        if ($options['private'] ?? false) {
+            $this->setAuthorizationCookie($topics);
+            $values['withCredentials'] = true;
+        }
+
         $controllers['@symfony/ux-notify/notify'] = $values;
 
         $stimulusAttributes = $this->stimulusHelper->createStimulusAttributes();
@@ -56,5 +65,19 @@ final class NotifyRuntime implements RuntimeExtensionInterface
     {
         return enum_exists(ProtocolVersion::class)
             && ProtocolVersion::V1 === $this->hub->getProtocolVersion();
+    }
+
+    /**
+     * @param string[] $topics
+     */
+    private function setAuthorizationCookie(array $topics): void
+    {
+        $hubName = array_search($this->hub, $this->hubRegistry?->all() ?? [], true);
+
+        if (false === $hubName || null === $this->mercure) {
+            throw new \LogicException('The "private" option of stream_notifications() requires the "notify.mercure_hub" option to be a hub of the "mercure.hubs" configuration.');
+        }
+
+        $this->mercure->mercure(null, ['hub' => $hubName, 'subscribe' => $topics]);
     }
 }

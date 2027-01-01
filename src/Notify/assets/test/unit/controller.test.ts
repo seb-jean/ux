@@ -79,7 +79,7 @@ describe('NotifyController', () => {
         u.searchParams.append('topic', 'https://symfony.com/notifier');
 
         expect(global.EventSource).toBeCalledTimes(1);
-        expect(global.EventSource).toBeCalledWith(u);
+        expect(global.EventSource).toBeCalledWith(u, { withCredentials: false });
         expect(addEventListenerMock).toBeCalledTimes(1);
 
         clearDOM();
@@ -101,6 +101,20 @@ describe('NotifyController', () => {
         u.searchParams.append('match', 'https://symfony.com/notifier');
 
         expect(global.EventSource).toBeCalledTimes(1);
-        expect(global.EventSource).toBeCalledWith(u);
+        expect(global.EventSource).toBeCalledWith(u, { withCredentials: false });
+    });
+
+    it('sends the credentials to the hub for private notifications', async () => {
+        const container = mountNotify('data-notify-with-credentials-value="true"');
+
+        application = startStimulus();
+
+        await waitFor(() => expect(getByTestId(container, 'notify')).toHaveClass('connected'));
+
+        const u = new URL('http://localhost:9090/.well-known/mercure');
+        u.searchParams.append('topic', 'https://symfony.com/notifier');
+
+        expect(global.EventSource).toBeCalledTimes(1);
+        expect(global.EventSource).toBeCalledWith(u, { withCredentials: true });
     });
 });

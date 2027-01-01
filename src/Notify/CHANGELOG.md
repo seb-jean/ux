@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 3.10.0
+
+- Add the `private` option to `stream_notifications()` to receive private updates, including from a hub on another origin
+
 ## 3.9.0
 
 - Add support for MercureBundle 0.7

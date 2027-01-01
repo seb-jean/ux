@@ -13,9 +13,12 @@ namespace Symfony\UX\Notify\DependencyInjection;
 
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\DependencyInjection\ConfigurableExtension;
+use Symfony\Component\Mercure\HubRegistry;
+use Symfony\Component\Mercure\Twig\MercureExtension;
 use Symfony\UX\Notify\Twig\NotifyExtension as TwigNotifyExtension;
 use Symfony\UX\Notify\Twig\NotifyRuntime;
 
@@ -36,6 +39,8 @@ final class NotifyExtension extends ConfigurableExtension implements PrependExte
             ->setArguments([
                 new Reference($config['mercure_hub']),
                 new Reference('stimulus.helper'),
+                new Reference(HubRegistry::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
+                new Reference(MercureExtension::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
             ])
             ->addTag('twig.runtime')
         ;

@@ -71,7 +71,7 @@ class TwigAppKernel extends Kernel
                     'url' => 'http://localhost:9090/.well-known/mercure',
                     'public_url' => 'http://localhost:9090/.well-known/mercure',
                     'jwt' => [
-                        'secret' => '$ecret',
+                        'secret' => '!ChangeThisMercureHubJWTSecretKey!',
                         'publish' => '*',
                     ],
                 ],

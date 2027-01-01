@@ -17,10 +17,12 @@ export default class extends Controller {
         hub: String,
         topics: Array,
         protocolVersion: { type: String, default: '0.x' },
+        withCredentials: Boolean,
     };
     declare hubValue: string;
     declare topicsValue: Array<string>;
     declare protocolVersionValue: string;
+    declare withCredentialsValue: boolean;
     declare readonly hasHubValue: boolean;
     declare readonly hasTopicsValue: boolean;
 
@@ -41,7 +43,7 @@ export default class extends Controller {
             const u = new URL(this.hubValue);
             u.searchParams.append(parameter, topic);
 
-            return new EventSource(u);
+            return new EventSource(u, { withCredentials: this.withCredentialsValue });
         });
     }
 
