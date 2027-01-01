@@ -792,6 +792,37 @@ final class UploaderTest extends TestCase
         self::assertTrue($this->storage->exists($first->getStoragePath()));
     }
 
+    public function testRepeatedCompletionReturnsTheContentSetByAListener(): void
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(UploadAssembledEvent::class, static function (UploadAssembledEvent $event): void {
+            $event->setUpload($event->getUpload()->withContent('new content'));
+        });
+        $uploader = new Uploader($this->storage, $this->createStub(UploadUrlGeneratorInterface::class), $dispatcher);
+        $pending = $uploader->initializeUpload('document.txt', 4, 'text/plain', hash('sha256', 'data'));
+        $uploader->storeChunk($pending->uploadId, 0, 'data');
+
+        $first = $uploader->completeUpload($pending->uploadId);
+        $second = $uploader->completeUpload($pending->uploadId);
+
+        self::assertSame(11, $first->getSize());
+        self::assertSame(hash('sha256', 'new content'), $first->getChecksum());
+        self::assertEquals($first, $second);
+        self::assertSame('new content', stream_get_contents($second->openStream()));
+    }
+
+    public function testCompletedSessionWithoutACompletedSizeUsesTheDeclaredSize(): void
+    {
+        $pending = $this->uploader->initializeUpload('document.txt', 4, 'text/plain');
+        $this->uploader->storeChunk($pending->uploadId, 0, 'data');
+        $this->uploader->completeUpload($pending->uploadId);
+        $metadata = $this->storage->getMetadata($pending->uploadId);
+        unset($metadata['completedSize']);
+        $this->storage->completeSession($pending->uploadId, $metadata);
+
+        self::assertSame(4, $this->uploader->completeUpload($pending->uploadId)->getSize());
+    }
+
     public function testGetProgressOnUnknownUploadReturnsZeroProgress(): void
     {
         $progress = $this->uploader->getProgress('unknown');

@@ -43,9 +43,13 @@ Dispatched after assembly and integrity verification, before the completed token
 is returned. ``getUpload()`` returns ``UploadedFile``; ``getMetadata()`` returns
 pending-session transport metadata.
 
-A listener may call ``setUpload()`` with another ``UploadedFile``, for example
-to replace the declared MIME type after inspection. It must preserve the
-temporary storage contract.
+A listener may call ``setUpload()`` with another ``UploadedFile``. It must
+preserve the temporary storage contract, as these two methods do:
+
+- ``withMimeType()`` replaces the declared MIME type, for example after
+  inspection;
+- ``withContent()`` replaces the temporary bytes, and updates the size and the
+  checksum.
 
 This is also the extension point for synchronous malware scanning or media
 inspection that must reject an upload before a token is issued.
@@ -81,6 +85,36 @@ Throw ``ValidationException`` only for a permanent content rejection. UX Upload
 then removes the assembled object and aborts the session. Other exceptions are
 treated as transient: the session and chunks remain available for a completion
 retry.
+
+Many photos contain the GPS position of the place where they were taken. With
+the Imagick extension, this listener removes it before your application receives
+the file::
+
+    // src/EventListener/RemovePhotoMetadata.php
+    namespace App\EventListener;
+
+    use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+    use Symfony\UX\Upload\Event\UploadAssembledEvent;
+
+    #[AsEventListener]
+    final class RemovePhotoMetadata
+    {
+        public function __invoke(UploadAssembledEvent $event): void
+        {
+            $upload = $event->getUpload();
+            if ('image/jpeg' !== $upload->getMimeType()) {
+                return;
+            }
+
+            $photo = new \Imagick($upload->getPathname());
+            // rotate the photo now, since its orientation is stored in the metadata
+            $photo->autoOrient();
+            // remove all the metadata except the color profile
+            $photo->profileImage('!icc,*', null);
+
+            $event->setUpload($upload->withContent($photo->getImageBlob()));
+        }
+    }
 
 Do not create domain records from this event. Assembly is not proof that a
 Symfony Form or business transaction will succeed.
