@@ -3013,6 +3013,21 @@ You can also trigger a specific "action" instead of a normal re-render:
         #}
     >
 
+.. versionadded:: 3.10
+
+    The pause in hidden pages and the ``keep-alive`` modifier were added in LiveComponent 3.10.
+
+Polling pauses while the page is hidden, for example when the user switches to another tab.
+If a poll was missed, it runs as soon as the page is visible again.
+Add the ``keep-alive`` modifier to keep polling in a hidden page, for example to show the number of unread messages in the title of the tab:
+
+.. code-block:: html+twig
+
+    <div
+        {{ attributes }}
+        data-poll="keep-alive|$render"
+    >
+
 Changing the URL when a LiveProp changes
 ----------------------------------------
 
@@ -4226,7 +4241,8 @@ be changed. Their signature also contains an expiration date. By default, props
 can be sent back for 24 hours after the component was rendered. Each re-render
 signs the props again, so only a component left idle for longer than that is
 affected. For example, a polling component never expires as long as it polls
-more often than that.
+more often than that. Without the ``keep-alive`` modifier, polling pauses while
+the page is hidden.
 
 You can change this lifetime, in seconds, or set it to ``false`` to disable it:
 

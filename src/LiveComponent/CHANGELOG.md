@@ -10,6 +10,7 @@
   The props are still hydrated first, so that these attributes can read them.
 - Add `LiveResponse::data()` to send data from a `LiveAction` to the JavaScript that called it, along with the re-rendered component
 - Display the error page of a failed request in a native modal `<dialog>` with a close button, instead of a `<div>`
+- Pause polling while the page is hidden, and add the `keep-alive` modifier to `data-poll` to keep polling there
 
 ## 3.9.1
 

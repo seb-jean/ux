@@ -3,18 +3,19 @@ import type Component from './Component';
 export default class {
     component: Component;
     isPollingActive = true;
-    polls: Array<{ actionName: string; duration: number }>;
+    polls: Array<{ actionName: string; duration: number; keepAlive: boolean }>;
     pollingIntervals: number[] = [];
+    private missedPolls: Set<() => void> = new Set();
 
     constructor(component: Component) {
         this.component = component;
     }
 
-    addPoll(actionName: string, duration: number) {
-        this.polls.push({ actionName, duration });
+    addPoll(actionName: string, duration: number, keepAlive = false) {
+        this.polls.push({ actionName, duration, keepAlive });
 
         if (this.isPollingActive) {
-            this.initiatePoll(actionName, duration);
+            this.initiatePoll(actionName, duration, keepAlive);
         }
     }
 
@@ -24,13 +25,15 @@ export default class {
         }
 
         this.isPollingActive = true;
-        this.polls.forEach(({ actionName, duration }) => {
-            this.initiatePoll(actionName, duration);
+        this.polls.forEach(({ actionName, duration, keepAlive }) => {
+            this.initiatePoll(actionName, duration, keepAlive);
         });
     }
 
     stopAllPolling(): void {
         this.isPollingActive = false;
+        document.removeEventListener('visibilitychange', this.onVisibilityChange);
+        this.missedPolls = new Set();
         this.pollingIntervals.forEach((interval) => {
             clearInterval(interval);
         });
@@ -44,7 +47,19 @@ export default class {
         this.startAllPolling();
     }
 
-    private initiatePoll(actionName: string, duration: number): void {
+    private onVisibilityChange = (): void => {
+        if (document.hidden || !this.missedPolls.size) {
+            return;
+        }
+
+        const missedPolls = this.missedPolls;
+        // restart the timers, or the next poll could follow the missed one right away
+        this.stopAllPolling();
+        this.startAllPolling();
+        missedPolls.forEach((callback) => callback());
+    };
+
+    private initiatePoll(actionName: string, duration: number, keepAlive: boolean): void {
         let callback: () => void;
         if (actionName === '$render') {
             callback = () => {
@@ -57,8 +72,15 @@ export default class {
         }
 
         const timer = window.setInterval(() => {
+            if (document.hidden && !keepAlive) {
+                this.missedPolls.add(callback);
+
+                return;
+            }
+
             callback();
         }, duration);
         this.pollingIntervals.push(timer);
+        document.addEventListener('visibilitychange', this.onVisibilityChange);
     }
 }
