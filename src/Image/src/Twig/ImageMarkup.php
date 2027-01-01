@@ -27,19 +27,23 @@ final class ImageMarkup
     public static function img(RenderedImage $rendered, ComponentAttributes $attributes): string
     {
         $imgAttributes = $rendered->imgAttributes;
-        $imgAttributes['style'] = new InlineStyle($imgAttributes['style'] ?? []);
+        if (false === ($attributes->all()['style'] ?? null)) {
+            unset($imgAttributes['style']);
+        } else {
+            $imgAttributes['style'] = new InlineStyle($imgAttributes['style'] ?? []);
+        }
 
         return '<img'.$attributes->defaults($imgAttributes).' />';
     }
 
     public static function picture(RenderedImage $rendered, ComponentAttributes $attributes): string
     {
-        $sizes = $attributes->all()['sizes'] ?? $rendered->imgAttributes['sizes'] ?? null;
+        $sizes = ($attributes->all() + $rendered->imgAttributes)['sizes'] ?? false;
 
         $html = '<picture>';
         foreach ($rendered->sources as $source) {
             $html .= \sprintf('<source type="%s" srcset="%s"', self::escape($source['type']), self::escape($source['srcset']));
-            if (null !== $sizes) {
+            if (false !== $sizes) {
                 $html .= \sprintf(' sizes="%s"', self::escape($sizes));
             }
             $html .= ' />';
@@ -55,12 +59,19 @@ final class ImageMarkup
      */
     public static function normalizeAttributes(array $attributes): array
     {
-        $style = $attributes['style'] ?? null;
+        if (!\array_key_exists('style', $attributes)) {
+            return $attributes;
+        }
+
+        $style = $attributes['style'];
 
         if (is_iterable($style)) {
             // ComponentAttributes renders scalars and AttributeValueInterface values, never a raw array.
             $attributes['style'] = new InlineStyle($style);
-        } elseif (null !== $style) {
+        } elseif (null === $style || false === $style) {
+            // Both exclude an attribute, here the generated layout style.
+            $attributes['style'] = false;
+        } else {
             // InlineStyle refuses a plain string; wrap it as a one-element list, which getValue() treats as a pre-formed CSS chunk.
             $attributes['style'] = new InlineStyle([$style]);
         }
