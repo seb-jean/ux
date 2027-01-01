@@ -12,10 +12,10 @@
 namespace Symfony\UX\LiveComponent\Util;
 
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\TypeIdentifier;
-use Symfony\UX\LiveComponent\Exception\HydrationException;
 use Symfony\UX\LiveComponent\LiveComponentHydrator;
 use Symfony\UX\LiveComponent\Metadata\LiveComponentMetadata;
 use Symfony\UX\LiveComponent\Metadata\LivePropMetadata;
@@ -66,8 +66,8 @@ final class RequestPropsExtractor
                             // Only set data if hydrated value type is consistent with prop metadata type
                             $data[$livePropMetadata->getName()] = $hydratedValue;
                         }
-                    } catch (HydrationException) {
-                        // Skip hydration errors (e.g. with objects)
+                    } catch (BadRequestHttpException) {
+                        // Skip the values that the prop cannot hold (e.g. an invalid date)
                     }
                 }
             }

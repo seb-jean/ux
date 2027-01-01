@@ -12,6 +12,7 @@
 namespace Symfony\UX\LiveComponent\Tests\Integration\Hydration;
 
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\UX\LiveComponent\Exception\HydrationException;
 use Symfony\UX\LiveComponent\Hydration\DoctrineEntityHydrationExtension;
@@ -76,6 +77,25 @@ class DoctrineEntityHydrationExtensionTest extends KernelTestCase
         $this->expectException(HydrationException::class);
 
         $extension->hydrate(['firstIdPart' => 1, 'secondIdPart' => [1, 2]], CompositeIdEntity::class);
+    }
+
+    #[DataProvider('provideInvalidIdentifiers')]
+    public function testInvalidIdentifierIsRejected(mixed $identifier): void
+    {
+        /** @var DoctrineEntityHydrationExtension $extension */
+        $extension = self::getContainer()->get('ux.live_component.doctrine_entity_hydration_extension');
+
+        $this->expectException(HydrationException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid identifier sent for entity "%s".', UuidIdEntity::class));
+
+        $extension->hydrate($identifier, UuidIdEntity::class);
+    }
+
+    public static function provideInvalidIdentifiers(): iterable
+    {
+        yield 'invalid uid' => ['foo'];
+        yield 'list' => [['foo']];
+        yield 'unknown identifier field' => [['id' => '0192f0d1-7c5e-7d1c-8f3a-2f1b5c6d7e8f', 'name' => 'foo']];
     }
 
     public function testForeignKeyId(): void

@@ -11,7 +11,9 @@
 
 namespace Symfony\UX\LiveComponent\Hydration;
 
+use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Exception\ManagerException;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\Mapping\MappingException;
@@ -68,7 +70,11 @@ class DoctrineEntityHydrationExtension implements HydrationExtensionInterface
 
         // $data is a single identifier or array of identifiers
         if (\is_scalar($value) || \is_array($value)) {
-            return $this->objectManagerFor($className)->find($className, $value);
+            try {
+                return $this->objectManagerFor($className)->find($className, $value);
+            } catch (ConversionException|ManagerException $exception) {
+                throw new HydrationException(\sprintf('Invalid identifier sent for entity "%s".', $className), $exception);
+            }
         }
 
         throw new \InvalidArgumentException(\sprintf('Cannot hydrate Doctrine entity "%s". Value of type "%s" is not supported.', $className, get_debug_type($value)));
