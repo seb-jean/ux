@@ -11,7 +11,7 @@
     orientation = 'horizontal',
     ## bool Whether the slider is disabled.
     disabled = false,
-    ## string The form field name. If multiple thumbs, `[]` is appended.
+    ## string|array The form field name. If multiple thumbs, `[]` is appended, unless there is one name per thumb (comma-separated string or array).
     name = null,
     ## string|array A label per thumb (comma-separated string or array). When omitted, single-thumb sliders fall back to `Slider` and multi-thumb sliders fall back to `Slider thumb X of Y`.
     labels = null
@@ -37,6 +37,10 @@
     {%- set _labels = labels -%}
 {%- else -%}
     {%- set _labels = labels|split(',') -%}
+{%- endif -%}
+{%- set _names = name is iterable ? name : name|split(',') -%}
+{%- if _names|length == 1 and values|length > 1 and _names|first -%}
+    {%- set _names = values|map(v => _names|first ~ '[]') -%}
 {%- endif -%}
 {%- set _classes = 'group/slider relative flex touch-none select-none items-center '
     ~ (_is_vertical ? 'h-40 min-h-40 w-auto flex-col justify-center ' : 'w-full h-4 ')
@@ -87,6 +91,6 @@
         ></span>
     {% endfor %}
     {% for v in values %}
-        <input type="hidden"{% if name %} name="{{ values|length > 1 ? name ~ '[]' : name }}"{% endif %} value="{{ v }}" data-slider-target="input">
+        <input type="hidden"{% if _names[loop.index0] ?? null %} name="{{ _names[loop.index0] }}"{% endif %} value="{{ v }}" data-slider-target="input">
     {% endfor %}
 </div>
