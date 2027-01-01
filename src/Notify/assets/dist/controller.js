@@ -10,16 +10,18 @@ var controller_default = class extends Controller {
 	};
 	eventSources = [];
 	listeners = /* @__PURE__ */ new WeakMap();
+	urls = [];
+	closeTimeout;
 	initialize() {
 		const errorMessages = [];
 		if (!this.hasHubValue) errorMessages.push("A \"hub\" value pointing to the Mercure hub must be provided.");
 		if (!this.hasTopicsValue) errorMessages.push("A \"topics\" value must be provided.");
 		if (errorMessages.length) throw new Error(errorMessages.join(" "));
 		const parameter = "1.0" === this.protocolVersionValue ? "match" : "topic";
-		this.eventSources = this.topicsValue.map((topic) => {
+		this.urls = this.topicsValue.map((topic) => {
 			const u = new URL(this.hubValue);
 			u.searchParams.append(parameter, topic);
-			return new EventSource(u);
+			return u;
 		});
 	}
 	connect() {
@@ -27,6 +29,8 @@ var controller_default = class extends Controller {
 			console.warn("This browser does not support desktop notifications.");
 			return;
 		}
+		clearTimeout(this.closeTimeout);
+		if (!this.eventSources.length) this.eventSources = this.urls.map((u) => new EventSource(u));
 		this.eventSources.forEach((eventSource) => {
 			const listener = (event) => {
 				const { summary, content } = JSON.parse(event.data);
@@ -41,9 +45,11 @@ var controller_default = class extends Controller {
 		this.eventSources.forEach((eventSource) => {
 			const listener = this.listeners.get(eventSource);
 			if (listener) eventSource.removeEventListener("message", listener);
-			eventSource.close();
 		});
-		this.eventSources = [];
+		this.closeTimeout = setTimeout(() => {
+			this.eventSources.forEach((eventSource) => eventSource.close());
+			this.eventSources = [];
+		});
 	}
 	_notify(title, options) {
 		if (!title) return;

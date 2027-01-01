@@ -90,6 +90,44 @@ describe('NotifyController', () => {
         expect(closeMock).toBeCalledTimes(1);
     });
 
+    it('keeps the event sources open when Turbo moves the element to the next page', async () => {
+        const element = getByTestId(mountNotify(), 'notify');
+
+        application = startStimulus();
+
+        await waitFor(() => expect(element).toHaveClass('connected'));
+
+        // Turbo inserts a permanent element in the next page a few microtasks after it removed it from the previous one
+        element.remove();
+        await Promise.resolve();
+        expect(element).not.toHaveClass('connected');
+        document.body.append(element);
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(element).toHaveClass('connected');
+        expect(global.EventSource).toBeCalledTimes(1);
+        expect(closeMock).not.toBeCalled();
+        expect(addEventListenerMock).toBeCalledTimes(2);
+        expect(removeEventListenerMock).toBeCalledTimes(1);
+    });
+
+    it('opens new event sources when the element comes back after they were closed', async () => {
+        const element = getByTestId(mountNotify(), 'notify');
+
+        application = startStimulus();
+
+        await waitFor(() => expect(element).toHaveClass('connected'));
+
+        element.remove();
+        await waitFor(() => expect(closeMock).toBeCalledTimes(1));
+        document.body.append(element);
+        await waitFor(() => expect(element).toHaveClass('connected'));
+
+        expect(global.EventSource).toBeCalledTimes(2);
+        expect(closeMock).toBeCalledTimes(1);
+        expect(addEventListenerMock).toBeCalledTimes(2);
+    });
+
     it('subscribes with the "match" query parameter on a Mercure protocol 1.0 hub', async () => {
         const container = mountNotify('data-notify-protocol-version-value="1.0"');
 

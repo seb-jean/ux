@@ -26,6 +26,8 @@ export default class extends Controller {
 
     eventSources: Array<EventSource> = [];
     listeners: WeakMap<EventSource, (event: MessageEvent) => void> = new WeakMap();
+    private urls: Array<URL> = [];
+    private closeTimeout: ReturnType<typeof setTimeout> | undefined;
 
     initialize() {
         const errorMessages: Array<string> = [];
@@ -37,11 +39,11 @@ export default class extends Controller {
 
         const parameter = '1.0' === this.protocolVersionValue ? 'match' : 'topic';
 
-        this.eventSources = this.topicsValue.map((topic) => {
+        this.urls = this.topicsValue.map((topic) => {
             const u = new URL(this.hubValue);
             u.searchParams.append(parameter, topic);
 
-            return new EventSource(u);
+            return u;
         });
     }
 
@@ -50,6 +52,12 @@ export default class extends Controller {
             console.warn('This browser does not support desktop notifications.');
 
             return;
+        }
+
+        clearTimeout(this.closeTimeout);
+
+        if (!this.eventSources.length) {
+            this.eventSources = this.urls.map((u) => new EventSource(u));
         }
 
         this.eventSources.forEach((eventSource) => {
@@ -72,11 +80,13 @@ export default class extends Controller {
             if (listener) {
                 eventSource.removeEventListener('message', listener);
             }
-
-            eventSource.close();
         });
 
-        this.eventSources = [];
+        // When Turbo renders the next page, it removes a permanent element, then inserts it back in the same task
+        this.closeTimeout = setTimeout(() => {
+            this.eventSources.forEach((eventSource) => eventSource.close());
+            this.eventSources = [];
+        });
     }
 
     _notify(title: string | undefined, options: NotificationOptions | undefined) {
