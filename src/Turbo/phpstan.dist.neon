@@ -6,6 +6,8 @@ parameters:
 		- vendor/*
 		# The Symfony Configuration API isn't good enough to be analysed
 		- src/DependencyInjection/Configuration.php
+		# Only loaded with DBAL 3, where these methods have other return types than in DBAL 4
+		- src/Doctrine/AfterCommitDbal3Connection.php
 	# to allow installing with various phsptan versions without reporting old errors here
 	reportUnmatchedIgnoredErrors: false
 	inferPrivatePropertyTypeFromConstructor: true

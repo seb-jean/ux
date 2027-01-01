@@ -16,6 +16,7 @@ use Symfony\UX\Turbo\Broadcaster\BroadcasterInterface;
 use Symfony\UX\Turbo\Broadcaster\IdAccessor;
 use Symfony\UX\Turbo\Broadcaster\ImuxBroadcaster;
 use Symfony\UX\Turbo\Broadcaster\TwigBroadcaster;
+use Symfony\UX\Turbo\Doctrine\AfterCommitMiddleware;
 use Symfony\UX\Turbo\Doctrine\BroadcastListener;
 use Symfony\UX\Turbo\Request\RequestListener;
 use Symfony\UX\Turbo\TurboFrame;
@@ -75,6 +76,9 @@ return static function (ContainerConfigurator $container): void {
             ->tag('doctrine.event_listener', ['event' => 'onFlush'])
             ->tag('doctrine.event_listener', ['event' => 'postFlush'])
             ->tag('kernel.reset', ['method' => 'reset'])
+
+        ->set('turbo.doctrine.after_commit_middleware', AfterCommitMiddleware::class)
+            ->tag('doctrine.middleware')
 
         ->set('turbo.kernel.request_listener', RequestListener::class)
             ->tag('kernel.event_listener', ['event' => KernelEvents::REQUEST, 'priority' => 256])

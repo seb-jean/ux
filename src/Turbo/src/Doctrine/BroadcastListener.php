@@ -79,7 +79,7 @@ final class BroadcastListener implements ResetInterface
     }
 
     /**
-     * Publishes updates for changes collected on flush, and resets the store.
+     * Publishes updates for changes collected on flush once they are committed, and resets the store.
      */
     public function postFlush(EventArgs $eventArgs): void
     {
@@ -90,30 +90,42 @@ final class BroadcastListener implements ResetInterface
         // @phpstan-ignore function.alreadyNarrowedType, method.notFound (`getEntityManager()` has been removed in Doctrine 3.0)
         $em = method_exists($eventArgs, 'getObjectManager') ? $eventArgs->getObjectManager() : $eventArgs->getEntityManager();
 
+        $broadcasts = [];
+
         try {
             foreach ($this->createdEntities as $entity) {
                 $options = $this->createdEntities[$entity];
                 $id = IdAccessor::getIdentifierValues($em, $entity);
                 foreach ($options as $option) {
                     $option['id'] = $id;
-                    $this->broadcaster->broadcast($entity, Broadcast::ACTION_CREATE, $option);
+                    $broadcasts[] = [$entity, Broadcast::ACTION_CREATE, $option];
                 }
             }
 
             foreach ($this->updatedEntities as $entity) {
                 foreach ($this->updatedEntities[$entity] as $option) {
-                    $this->broadcaster->broadcast($entity, Broadcast::ACTION_UPDATE, $option);
+                    $broadcasts[] = [$entity, Broadcast::ACTION_UPDATE, $option];
                 }
             }
 
             foreach ($this->removedEntities as $entity) {
                 foreach ($this->removedEntities[$entity] as $option) {
-                    $this->broadcaster->broadcast($entity, Broadcast::ACTION_REMOVE, $option);
+                    $broadcasts[] = [$entity, Broadcast::ACTION_REMOVE, $option];
                 }
             }
         } finally {
             $this->reset();
         }
+
+        if (!$broadcasts) {
+            return;
+        }
+
+        AfterCommitMiddleware::run($em->getConnection(), function () use ($broadcasts): void {
+            foreach ($broadcasts as [$entity, $action, $options]) {
+                $this->broadcaster->broadcast($entity, $action, $options);
+            }
+        });
     }
 
     public function reset(): void

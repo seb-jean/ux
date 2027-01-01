@@ -11,6 +11,7 @@
 
 namespace Symfony\UX\Turbo\Tests\DependencyInjection;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\UX\Turbo\DependencyInjection\TurboExtension;
@@ -26,6 +27,28 @@ final class TurboExtensionTest extends TestCase
             [['method' => 'reset']],
             $container->getDefinition('turbo.doctrine.event_listener')->getTag('kernel.reset'),
         );
+    }
+
+    public function testEveryConnectionGetsTheAfterCommitMiddleware(): void
+    {
+        $container = new ContainerBuilder();
+        new TurboExtension()->load([['broadcast' => ['doctrine_orm' => ['enabled' => true]]]], $container);
+
+        $this->assertSame([[]], $container->getDefinition('turbo.doctrine.after_commit_middleware')->getTag('doctrine.middleware'));
+    }
+
+    /**
+     * @param array<string, mixed> $broadcast
+     */
+    #[TestWith([['enabled' => false]])]
+    #[TestWith([['doctrine_orm' => ['enabled' => false]]])]
+    public function testDoctrineServicesAreRemovedWithoutTheDoctrineIntegration(array $broadcast): void
+    {
+        $container = new ContainerBuilder();
+        new TurboExtension()->load([['broadcast' => $broadcast]], $container);
+
+        $this->assertFalse($container->hasDefinition('turbo.doctrine.event_listener'));
+        $this->assertFalse($container->hasDefinition('turbo.doctrine.after_commit_middleware'));
     }
 
     public function testCookieDomainErrorsAreNotIgnoredByDefault(): void

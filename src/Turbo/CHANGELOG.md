@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 3.10.0
+
+- Broadcast the entities marked with `#[Broadcast]` once the transaction is committed, and not at all when it is rolled back
+
 ## 3.9.1
 
 - Escape `-` as `%2D` in the values of composite identifiers in default Mercure topics, so that two entities can't get the same topic (security fix).
