@@ -15,6 +15,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Tools\SchemaTool;
+use Symfony\UX\Turbo\Doctrine\AfterCommitMiddleware;
 
 /**
  * Creates an in-memory sqlite EntityManager holding every entity under Fixtures/Entity.
@@ -34,6 +35,8 @@ final class EntityManagerFactory
         if (method_exists($config, 'enableNativeLazyObjects')) {
             $config->enableNativeLazyObjects(true);
         }
+
+        $config->setMiddlewares([new AfterCommitMiddleware()]);
 
         $entityManager = new EntityManager(
             DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config),

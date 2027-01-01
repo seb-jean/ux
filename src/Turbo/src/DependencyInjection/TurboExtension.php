@@ -74,6 +74,7 @@ final class TurboExtension extends Extension implements PrependExtensionInterfac
         if (!$config['broadcast']['enabled']) {
             $container->removeDefinition('turbo.twig.extension');
             $container->removeDefinition('turbo.doctrine.event_listener');
+            $container->removeDefinition('turbo.doctrine.after_commit_middleware');
 
             return;
         }
@@ -85,6 +86,7 @@ final class TurboExtension extends Extension implements PrependExtensionInterfac
 
         if (!$config['broadcast']['doctrine_orm']['enabled']) {
             $container->removeDefinition('turbo.doctrine.event_listener');
+            $container->removeDefinition('turbo.doctrine.after_commit_middleware');
 
             return;
         }

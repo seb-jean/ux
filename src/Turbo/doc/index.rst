@@ -1334,6 +1334,14 @@ Every time an entity marked with the ``Broadcast`` attribute changes,
 Symfony UX Turbo will render the associated template and will broadcast
 the changes to all connected clients.
 
+If the changes are part of a transaction, they are broadcast once it is committed.
+If it is rolled back, nothing is broadcast.
+
+.. versionadded:: 3.10
+
+    Waiting for the commit was introduced in Symfony UX 3.10.
+    Before, the changes were broadcast on each flush, even if the transaction was rolled back afterwards.
+
 Each block must contain a list of Turbo Stream actions. These actions
 will be automatically applied by Turbo to the DOM tree of every
 connected client. Each template can contain as many actions as needed.
