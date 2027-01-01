@@ -41,6 +41,7 @@ describe('NotifyController', () => {
         clearDOM();
         application.stop();
         vi.clearAllMocks();
+        vi.unstubAllGlobals();
     });
 
     const addEventListenerMock = vi.fn();
@@ -53,7 +54,32 @@ describe('NotifyController', () => {
         this.close = closeMock;
     });
 
-    global.Notification = {};
+    const notificationMock = vi.fn();
+    global.Notification = Object.assign(notificationMock, { permission: 'granted' });
+
+    const refuseNotificationConstructor = () =>
+        notificationMock.mockImplementationOnce(function () {
+            throw new TypeError("Failed to construct 'Notification': Illegal constructor.");
+        });
+
+    const showNotificationMock = vi.fn();
+    const mockServiceWorker = (registration: object | undefined) =>
+        vi.stubGlobal('navigator', {
+            serviceWorker: {
+                getRegistration: () => Promise.resolve(registration),
+                ready: registration ? Promise.resolve(registration) : new Promise(() => {}),
+            },
+        });
+
+    const receiveMessage = async (data: object) => {
+        const container = mountNotify();
+
+        application = startStimulus();
+
+        await waitFor(() => expect(getByTestId(container, 'notify')).toHaveClass('connected'));
+
+        addEventListenerMock.mock.calls[0][1]({ data: JSON.stringify(data) });
+    };
 
     const mountNotify = (extraAttributes = '') =>
         mountDOM(`
@@ -102,5 +128,41 @@ describe('NotifyController', () => {
 
         expect(global.EventSource).toBeCalledTimes(1);
         expect(global.EventSource).toBeCalledWith(u);
+    });
+
+    it('shows a notification', async () => {
+        mockServiceWorker({ showNotification: showNotificationMock });
+
+        await receiveMessage({ summary: 'New message', content: { body: 'Hello' } });
+
+        await waitFor(() => expect(notificationMock).toBeCalledWith('New message', { body: 'Hello' }));
+        expect(showNotificationMock).not.toBeCalled();
+    });
+
+    it('shows a notification with the service worker when the browser refuses the constructor', async () => {
+        mockServiceWorker({ showNotification: showNotificationMock });
+        refuseNotificationConstructor();
+
+        await receiveMessage({ summary: 'New message', content: { body: 'Hello' } });
+
+        await waitFor(() => expect(showNotificationMock).toBeCalledWith('New message', { body: 'Hello' }));
+    });
+
+    it.each([
+        ['is not registered', () => mockServiceWorker(undefined)],
+        ['is not supported', () => vi.stubGlobal('navigator', {})],
+    ])('warns when the browser refuses the constructor and the service worker %s', async (_, mockNavigator) => {
+        mockNavigator();
+        refuseNotificationConstructor();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        await receiveMessage({ summary: 'New message' });
+
+        await waitFor(() =>
+            expect(warn).toBeCalledWith(
+                'The browser refused to show the notification, and this page has no service worker to show it.',
+                expect.any(TypeError)
+            )
+        );
     });
 });

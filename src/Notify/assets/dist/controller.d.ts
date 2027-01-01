@@ -19,5 +19,6 @@ export default class export_default extends Controller {
   connect(): void;
   disconnect(): void;
   _notify(title: string | undefined, options: NotificationOptions | undefined): void;
+  private showNotification;
   private dispatchEvent;
 }

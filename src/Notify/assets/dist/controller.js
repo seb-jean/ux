@@ -48,12 +48,23 @@ var controller_default = class extends Controller {
 	_notify(title, options) {
 		if (!title) return;
 		if ("granted" === Notification.permission) {
-			new Notification(title, options);
+			this.showNotification(title, options);
 			return;
 		}
 		if ("denied" !== Notification.permission) Notification.requestPermission().then((permission) => {
-			if ("granted" === permission) new Notification(title, options);
+			if ("granted" === permission) this.showNotification(title, options);
 		});
+	}
+	async showNotification(title, options) {
+		try {
+			new Notification(title, options);
+		} catch (error) {
+			if (!await navigator.serviceWorker?.getRegistration()) {
+				console.warn("The browser refused to show the notification, and this page has no service worker to show it.", error);
+				return;
+			}
+			await (await navigator.serviceWorker.ready).showNotification(title, options);
+		}
 	}
 	dispatchEvent(name, payload) {
 		this.dispatch(name, {
