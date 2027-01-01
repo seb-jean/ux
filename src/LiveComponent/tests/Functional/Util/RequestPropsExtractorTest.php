@@ -74,4 +74,24 @@ class RequestPropsExtractorTest extends KernelTestCase
             'query fallback for props mapped to the path' => ['pathProp=foo', ['pathProp' => 'foo']],
         ];
     }
+
+    #[DataProvider('getInvalidObjectTests')]
+    public function testInvalidObjectsAreIgnored(string $queryString): void
+    {
+        $metadata = self::getContainer()->get('ux.live_component.metadata_factory')->getMetadata('component_with_url_bound_objects');
+        $component = $this->getComponent('component_with_url_bound_objects');
+
+        $data = new RequestPropsExtractor($this->hydrator())->extract(Request::create('/?'.$queryString), $metadata, $component);
+
+        $this->assertSame([], $data);
+    }
+
+    public static function getInvalidObjectTests(): iterable
+    {
+        yield 'date that does not exist' => ['date=2026-13-45'];
+        yield 'array instead of a date' => ['date[]=2026-12-24'];
+        yield 'invalid uid' => ['uid=foo'];
+        yield 'invalid entity identifier' => ['entity=foo'];
+        yield 'list instead of an entity identifier' => ['entity[]=foo'];
+    }
 }
