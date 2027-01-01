@@ -6,7 +6,8 @@ var controller_default = class extends Controller {
 		protocolVersion: {
 			type: String,
 			default: "0.x"
-		}
+		},
+		withCredentials: Boolean
 	};
 	eventSources = [];
 	listeners = /* @__PURE__ */ new WeakMap();
@@ -19,7 +20,7 @@ var controller_default = class extends Controller {
 		this.eventSources = this.topicsValue.map((topic) => {
 			const u = new URL(this.hubValue);
 			u.searchParams.append(parameter, topic);
-			return new EventSource(u);
+			return new EventSource(u, { withCredentials: this.withCredentialsValue });
 		});
 	}
 	connect() {

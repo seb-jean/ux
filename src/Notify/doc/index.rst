@@ -94,6 +94,38 @@ Enjoy your server-sent native notifications!
 .. figure:: ./native-notification-example.png
    :alt: Example of a native notification
 
+Sending Private Notifications
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. versionadded:: 3.10
+
+    The ``private`` option of ``stream_notifications()`` was introduced in Symfony UX 3.10.
+
+By default, everyone who knows a topic can listen to it.
+To send a notification to some users only, publish it as a `private update`_ with the second argument of ``MercureOptions``::
+
+    $message = (new ChatMessage(
+        'You have a new message!',
+        new MercureOptions(['/users/42/notifications'], true)
+    ))->transport('myMercureChatter');
+
+Then, use the ``private`` option to listen to the topic:
+
+.. code-block:: twig
+
+    {{ stream_notifications('/users/' ~ app.user.id ~ '/notifications', {private: true}) }}
+
+This sets the Mercure authorization cookie, which allows the browser to receive the private updates of these topics.
+Only pass topics that the current user can access.
+
+The browser also sends the cookie to a hub on another origin than the page.
+The ``cors_origins`` setting of this hub must contain the origin of the page, because browsers don't send cookies to a hub that uses ``cors_origins *``.
+
+.. note::
+
+    symfony/mercure 0.9 and earlier set the authorization cookie once per request.
+    With these versions, a page cannot have other private streams on the same hub, for example the ones of Symfony UX Turbo.
+
 Extend the Stimulus Controller
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -175,3 +207,4 @@ https://symfony.com/doc/current/contributing/code/bc.html
 .. _`native notifications`: https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API/Using_the_Notifications_API
 .. _`@symfony/ux-notify npm package`: https://www.npmjs.com/package/@symfony/ux-notify
 .. _`Symfony Reprise`: https://github.com/symfony/reprise
+.. _`private update`: https://symfony.com/doc/current/mercure.html#authorization

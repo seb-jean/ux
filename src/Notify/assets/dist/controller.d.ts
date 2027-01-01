@@ -7,10 +7,12 @@ export default class export_default extends Controller {
       type: StringConstructor;
       default: string;
     };
+    withCredentials: BooleanConstructor;
   };
   hubValue: string;
   topicsValue: Array<string>;
   protocolVersionValue: string;
+  withCredentialsValue: boolean;
   readonly hasHubValue: boolean;
   readonly hasTopicsValue: boolean;
   eventSources: Array<EventSource>;
