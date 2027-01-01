@@ -105,6 +105,14 @@ trait CursorValuesTrait
     }
 
     /**
+     * Keeps all the digits of a float: PDO would round it with the "precision" setting, and it would no longer match the row of the cursor.
+     */
+    private function toCursorParameter(int|string|float|null $value): int|string|null
+    {
+        return \is_float($value) ? var_export($value, true) : $value;
+    }
+
+    /**
      * @param list<list<int|string|float|null>> $tuples
      */
     private function assertUniqueTuples(array $tuples): void

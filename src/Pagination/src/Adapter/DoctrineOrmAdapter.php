@@ -557,6 +557,8 @@ final class DoctrineOrmAdapter implements OffsetAdapterInterface, LookaheadAdapt
             // Cursor values are normalized to UTC, but Doctrine binds date and
             // datetime columns as wall time in PHP's default timezone.
             $value = $value->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+        } elseif (Types::FLOAT === $type) {
+            $value = $this->toCursorParameter($value);
         }
 
         return [$value, $type];
