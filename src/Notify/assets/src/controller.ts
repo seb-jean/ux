@@ -83,7 +83,7 @@ export default class extends Controller {
         if (!title) return;
 
         if ('granted' === Notification.permission) {
-            new Notification(title, options);
+            this.showNotification(title, options);
 
             return;
         }
@@ -91,9 +91,28 @@ export default class extends Controller {
         if ('denied' !== Notification.permission) {
             Notification.requestPermission().then((permission) => {
                 if ('granted' === permission) {
-                    new Notification(title, options);
+                    this.showNotification(title, options);
                 }
             });
+        }
+    }
+
+    private async showNotification(title: string, options: NotificationOptions | undefined) {
+        try {
+            new Notification(title, options);
+        } catch (error) {
+            // Most mobile browsers only show the notifications of a service worker
+            if (!(await navigator.serviceWorker?.getRegistration())) {
+                console.warn(
+                    'The browser refused to show the notification, and this page has no service worker to show it.',
+                    error
+                );
+
+                return;
+            }
+
+            const registration = await navigator.serviceWorker.ready;
+            await registration.showNotification(title, options);
         }
     }
 

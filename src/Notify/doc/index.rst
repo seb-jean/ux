@@ -94,6 +94,40 @@ Enjoy your server-sent native notifications!
 .. figure:: ./native-notification-example.png
    :alt: Example of a native notification
 
+Showing Notifications on Mobile
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. versionadded:: 3.10
+
+    Showing the notifications with a service worker was introduced in Symfony UX 3.10.
+
+Most mobile browsers, like Chrome on Android, only show the notifications of a `service worker`_.
+If your app doesn't have one yet, create it in the public directory:
+
+.. code-block:: javascript
+
+    // public/service-worker.js
+
+    // the browser does nothing when the user clicks on the notification, unless you tell it what to do
+    self.addEventListener('notificationclick', (event) => {
+        event.notification.close();
+        event.waitUntil(clients.openWindow('/'));
+    });
+
+Then, register it on the pages that call ``stream_notifications()``:
+
+.. code-block:: javascript
+
+    // assets/app.js
+    navigator.serviceWorker?.register('/service-worker.js');
+
+Symfony UX Notify uses this service worker when the browser refuses to show the notification without it.
+The other browsers, like the ones on desktop, still show the notifications without it.
+
+.. note::
+
+    On iOS and iPadOS, a website can only show notifications when the user adds it to the Home Screen.
+
 Extend the Stimulus Controller
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -175,3 +209,4 @@ https://symfony.com/doc/current/contributing/code/bc.html
 .. _`native notifications`: https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API/Using_the_Notifications_API
 .. _`@symfony/ux-notify npm package`: https://www.npmjs.com/package/@symfony/ux-notify
 .. _`Symfony Reprise`: https://github.com/symfony/reprise
+.. _`service worker`: https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers

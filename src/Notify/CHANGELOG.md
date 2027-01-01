@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 3.10.0
+
+- Show the notifications with the service worker of the page when the browser requires one, like most mobile browsers
+
 ## 3.9.0
 
 - Add support for MercureBundle 0.7
