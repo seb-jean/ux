@@ -175,7 +175,7 @@ final class DoctrineDbalAdapter implements OffsetAdapterInterface, LookaheadAdap
                 }
                 $parts[] = \sprintf('%s %s :%s', $field, $operator, $this->cursorParameterName($parameterPrefix, $index));
                 $conditions[] = '('.implode(' AND ', $parts).')';
-                $parameters[$this->cursorParameterName($parameterPrefix, $index)] = $boundary->values[$index];
+                $parameters[$this->cursorParameterName($parameterPrefix, $index)] = $this->toCursorParameter($boundary->values[$index]);
             }
 
             $queryBuilder->andWhere(implode(' OR ', $conditions));

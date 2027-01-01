@@ -17,6 +17,7 @@ use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Schema\Table;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\UX\Pagination\Adapter\DoctrineDbalAdapter;
 use Symfony\UX\Pagination\Cursor\CursorBoundary;
@@ -220,6 +221,25 @@ final class DoctrineDbalAdapterTest extends TestCase
         $second = $this->adapter->sliceWithCursor($source, $first->next, 5, $order);
         self::assertCount(5, $second->items);
         self::assertNotSame(array_column($first->items, 'id'), array_column($second->items, 'id'));
+    }
+
+    #[DataProvider('provideFloatsComputedByTheDatabase')]
+    public function testCursorKeepsThePrecisionOfFloats(string $score): void
+    {
+        $this->connection->executeStatement('ALTER TABLE items ADD COLUMN score DOUBLE PRECISION');
+        $this->connection->executeStatement('UPDATE items SET score = '.$score);
+        $order = CursorOrder::byFields(['score', 'id'], 'ASC');
+
+        $firstPage = $this->adapter->sliceWithCursor($this->query()->select('id', 'score'), null, 2, $order);
+        $secondPage = $this->adapter->sliceWithCursor($this->query()->select('id', 'score'), $firstPage->next, 2, $order);
+
+        self::assertSame([3, 4], array_column($secondPage->items, 'id'));
+    }
+
+    public static function provideFloatsComputedByTheDatabase(): iterable
+    {
+        yield 'rounded down with 14 digits' => ['5.0 / 6'];
+        yield 'rounded up with 14 digits' => ['2.0 / 3'];
     }
 
     public function testCursorRejectsUnsafeFieldNamesAndExistingOrder(): void

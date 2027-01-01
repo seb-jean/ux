@@ -1308,6 +1308,33 @@ final class DoctrineOrmAdapterTest extends TestCase
         self::assertSame(['Book 2', 'Book 1'], $titles);
     }
 
+    #[DataProvider('provideFloatsComputedByTheDatabase')]
+    public function testCursorKeepsThePrecisionOfFloats(string $price): void
+    {
+        for ($i = 1; $i <= 5; ++$i) {
+            $this->entityManager->persist(new Book()->setTitle('Book '.$i));
+        }
+        $this->entityManager->flush();
+        $this->entityManager->createQuery('UPDATE '.Book::class.' b SET b.price = '.$price)->execute();
+        $this->entityManager->clear();
+
+        $qb = $this->entityManager->createQueryBuilder()
+            ->select('b')
+            ->from(Book::class, 'b');
+        $order = $this->adapter->resolveCursorOrder($qb, ['price'], 'ASC');
+
+        $firstPage = $this->adapter->sliceWithCursor($qb, null, 2, $order);
+        $secondPage = $this->adapter->sliceWithCursor($qb, $firstPage->next, 2, $order);
+
+        self::assertSame(['Book 3', 'Book 4'], array_map(static fn (Book $book) => $book->getTitle(), $secondPage->items));
+    }
+
+    public static function provideFloatsComputedByTheDatabase(): iterable
+    {
+        yield 'rounded down with 14 digits' => ['5.0 / 6'];
+        yield 'rounded up with 14 digits' => ['2.0 / 3'];
+    }
+
     public function testCursorRejectsUnsupportedDoctrineFieldTypes(): void
     {
         $queryBuilder = $this->entityManager->createQueryBuilder()
