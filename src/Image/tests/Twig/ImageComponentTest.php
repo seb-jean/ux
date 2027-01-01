@@ -11,6 +11,7 @@
 
 namespace Symfony\UX\Image\Tests\Twig;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\UX\Image\Exception\InvalidArgumentException;
 use Symfony\UX\Image\Tests\Fixtures\TestKernel;
@@ -92,6 +93,21 @@ final class ImageComponentTest extends KernelTestCase
 
         self::assertSame(4, substr_count($html, 'sizes="50vw"'));
         self::assertStringNotContainsString('100vw', $html);
+    }
+
+    #[TestWith([null])]
+    #[TestWith([false])]
+    public function testACallerCanExcludeTheLayoutStyleAndTheSizes(?bool $value): void
+    {
+        $props = ['src' => '/hero.jpg', 'alt' => '', 'width' => 800, 'style' => $value, 'sizes' => $value];
+
+        foreach (['ux:image', 'ux:picture'] as $component) {
+            $html = $this->renderComponent($props, component: $component);
+
+            self::assertStringContainsString('srcset="', $html);
+            self::assertStringNotContainsString('style=', $html);
+            self::assertStringNotContainsString('sizes=', $html);
+        }
     }
 
     public function testAnInvalidLayoutFailsClearly(): void

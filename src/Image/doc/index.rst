@@ -170,7 +170,9 @@ Any attribute not listed above (``class``, ``data-*``, a caller-supplied
 passed through to the rendered ``<img>`` and wins over a generated one such as
 ``loading``. A caller-supplied ``style`` merges with the generated layout style
 instead of replacing it; a caller-supplied ``sizes`` replaces the generated
-value.
+value. Use ``null`` or ``false`` to exclude either of them. For example, when your
+Content Security Policy forbids inline styles, pass ``:style="false"`` and write
+the layout styles in your own CSS.
 
 .. _image_provider_operations:
 
