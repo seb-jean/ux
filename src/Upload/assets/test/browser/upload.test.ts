@@ -683,6 +683,26 @@ test('multiple: submits every uploaded file, in order', async ({ page }) => {
     await expectReceived(page, uploads);
 });
 
+test('multiple: uploads the files that a pre-add listener gives', async ({ page }) => {
+    await page.goto('/ux-upload/multiple');
+    await page.evaluate(() => {
+        document.addEventListener('symfony--ux-upload--upload:pre-add', (event) => {
+            const { files, waitUntil } = (event as CustomEvent).detail;
+            const toUpperCase = async (file: File) =>
+                new File([(await file.text()).toUpperCase()], file.name, { type: file.type });
+            waitUntil(Promise.all(files.map(toUpperCase)));
+        });
+    });
+
+    await page
+        .locator('.ux-upload__input')
+        .setInputFiles([textFile('first.txt', 'first file'), textFile('second.txt', 'second file')]);
+    await expect(completedItems(page)).toHaveCount(2);
+    await page.locator('#upload-submit').click();
+
+    await expectReceived(page, [textFile('first.txt', 'FIRST FILE'), textFile('second.txt', 'SECOND FILE')]);
+});
+
 test('multiple: a card keeps its height when its upload finishes', async ({ page }) => {
     await page.goto('/ux-upload/multiple');
     const held: Route[] = [];

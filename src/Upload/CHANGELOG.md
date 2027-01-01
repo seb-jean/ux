@@ -3,6 +3,7 @@
 ## 3.10.0
 
 - Add the `policy_ttl` option to set how long the upload policy of a rendered field stays valid
+- Add a `pre-add` event to transform, replace or reject the selected files before they are added
 
 ## 3.9.1
 

@@ -243,6 +243,9 @@ export default class extends Controller<HTMLElement> {
     private targetCache: Map<string, Element> = new Map();
     private lastSummaryText: string | null = null;
     private form: HTMLFormElement | null = null;
+    // The files that the "pre-add" listeners process
+    private pendingSelections: Set<readonly File[]> = new Set();
+    private selectionQueue: Promise<unknown> = Promise.resolve();
 
     connect(): void {
         this.uploader = new Uploader({
@@ -306,6 +309,7 @@ export default class extends Controller<HTMLElement> {
         this.uploads.clear();
         this.fileByFile.clear();
         this.fileProgress.clear();
+        this.pendingSelections.clear();
         this.syncSubmissionBlock();
     }
 
@@ -694,12 +698,70 @@ export default class extends Controller<HTMLElement> {
         }
         this.clearErrors();
 
-        const isFull = () => this.maxFilesValue > 0 && this.uploads.size >= this.maxFilesValue;
-        if (isFull()) {
+        if (this.isFull()) {
             this.addError(this.labelMaxFilesValue);
             return;
         }
 
+        let replacement = null as Promise<readonly File[]> | null;
+        let isDispatching = true;
+        const event = this.dispatch('pre-add', {
+            detail: {
+                files,
+                waitUntil: (newFiles: readonly File[] | PromiseLike<readonly File[]>): void => {
+                    if (!isDispatching || replacement) {
+                        throw new Error(
+                            'waitUntil() can only be called once, while the "pre-add" event is dispatched.'
+                        );
+                    }
+                    replacement = this.resolveFiles(newFiles, files);
+                },
+            },
+        });
+        isDispatching = false;
+
+        if (event.defaultPrevented) {
+            return;
+        }
+
+        if (!replacement && this.pendingSelections.size === 0) {
+            this.addSelection(files);
+            return;
+        }
+
+        this.pendingSelections.add(files);
+        this.syncSubmissionBlock();
+        this.selectionQueue = Promise.all([replacement ?? files, this.selectionQueue]).then(([newFiles]) => {
+            // The controller may have disconnected meanwhile
+            if (this.pendingSelections.delete(files)) {
+                this.addSelection(newFiles);
+            }
+        });
+    }
+
+    private async resolveFiles(
+        newFiles: readonly File[] | PromiseLike<readonly File[]>,
+        files: readonly File[]
+    ): Promise<readonly File[]> {
+        try {
+            const resolved = await newFiles;
+            if (!Array.isArray(resolved) || !resolved.every((file) => file instanceof File)) {
+                throw new TypeError('The promise passed to waitUntil() must resolve to an array of files.');
+            }
+
+            return resolved;
+        } catch (error) {
+            console.error(error);
+
+            return files;
+        }
+    }
+
+    private isFull(): boolean {
+        return this.maxFilesValue > 0 && this.uploads.size >= this.maxFilesValue;
+    }
+
+    private addSelection(files: readonly File[]): void {
         let leftOut = false;
         for (const file of files) {
             const error = this.validateFile(file);
@@ -708,7 +770,7 @@ export default class extends Controller<HTMLElement> {
                 continue;
             }
 
-            if (isFull()) {
+            if (this.isFull()) {
                 leftOut = true;
                 continue;
             }
@@ -1284,11 +1346,13 @@ export default class extends Controller<HTMLElement> {
         const input = this.findTarget<HTMLInputElement>('input');
         if (!input) return;
 
-        const inProgress = Array.from(this.uploads.keys()).some((fileId) => {
-            const status = this.findItem(fileId)?.dataset.status;
+        const inProgress =
+            this.pendingSelections.size > 0 ||
+            Array.from(this.uploads.keys()).some((fileId) => {
+                const status = this.findItem(fileId)?.dataset.status;
 
-            return status === 'uploading' || status === 'paused';
-        });
+                return status === 'uploading' || status === 'paused';
+            });
 
         input.setCustomValidity(inProgress ? this.labelUploadInProgressValue : '');
     }
