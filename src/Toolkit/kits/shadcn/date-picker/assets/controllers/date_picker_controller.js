@@ -67,7 +67,7 @@ export default class extends Controller {
 
         if (calendar.selectedValue.join(',') !== date) {
             this.#pushed = date;
-            calendar.selectedValue = [date];
+            calendar.changeSelection([date]);
         }
     }
 

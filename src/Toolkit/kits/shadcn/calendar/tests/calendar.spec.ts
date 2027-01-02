@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { describeRecipe, expect, test, testState } from '../../../../assets/test/browser/fixtures';
 
 const cell = (page: Page, month: string, date: string) =>
@@ -6,6 +6,12 @@ const cell = (page: Page, month: string, date: string) =>
 
 const day = (page: Page, month: string, date: string) =>
     page.getByRole('grid', { name: month }).getByRole('button', { name: date, exact: true });
+
+const renderOnServer = (calendar: Locator, selected: string[]) =>
+    calendar.evaluate(
+        (element, value) => element.setAttribute('data-calendar-server-value', value),
+        JSON.stringify(selected)
+    );
 
 describeRecipe('shadcn/calendar', () => {
     testState('selects a day on click', {
@@ -274,5 +280,93 @@ describeRecipe('shadcn/calendar', () => {
         await day(page, 'March 2026', 'Wednesday, March 25, 2026').click();
 
         await expect(output).toHaveValue('2026-03-20, 2026-03-25');
+    });
+
+    test('sends the events of its form fields when the selection changes', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/calendar/api', { timers: 'fake' });
+        const calendar = page.locator('[data-slot="calendar"]');
+        await calendar.evaluate((element) => {
+            element.dataset.events = '';
+            for (const type of ['input', 'change']) {
+                element.addEventListener(type, (event) => {
+                    const field = event.target as HTMLInputElement;
+                    element.dataset.events += `${type} ${field.name}=${field.value};`;
+                });
+            }
+        });
+
+        await day(page, 'March 2026', 'Friday, March 20, 2026').click();
+
+        await expect(calendar).toHaveAttribute(
+            'data-events',
+            'input stay[from]=2026-03-20;change stay[from]=2026-03-20;input stay[to]=;change stay[to]=;'
+        );
+
+        await day(page, 'March 2026', 'Wednesday, March 25, 2026').click();
+
+        await expect(calendar).toHaveAttribute(
+            'data-events',
+            /change stay\[to\]=;input stay\[to\]=2026-03-25;change stay\[to\]=2026-03-25;$/
+        );
+    });
+
+    test('submits the days selected in multiple mode', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/calendar/multiple', { timers: 'fake' });
+        const field = page.locator('select[name="days[]"]');
+        await field.evaluate((element) => {
+            element.addEventListener('change', () => element.setAttribute('data-changed', ''));
+        });
+        await expect(field).toHaveValues(['2026-03-04', '2026-03-11', '2026-03-18']);
+
+        await day(page, 'March 2026', 'Wednesday, March 4, 2026').click();
+
+        await expect(field).toHaveValues(['2026-03-11', '2026-03-18']);
+        await expect(field).toHaveAttribute('data-changed');
+    });
+
+    test('submits the displayed dates after a reload', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/calendar/api', { timers: 'fake' });
+
+        // Firefox restores the values that the fields had before the reload, and the controller connects afterwards.
+        await page.locator('[data-slot="calendar"]').evaluate(async (calendar) => {
+            const { parentNode, nextSibling } = calendar;
+            calendar.remove();
+            await new Promise(requestAnimationFrame);
+            calendar.querySelector<HTMLInputElement>('input[name="stay[from]"]')!.value = '2026-03-20';
+            parentNode!.insertBefore(calendar, nextSibling);
+        });
+
+        await expect(page.locator('input[name="stay[from]"]')).toHaveValue('2026-03-12');
+    });
+
+    test('follows the selection of the server, unless it is late', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/calendar/basic', { timers: 'fake' });
+        const calendar = page.locator('[data-slot="calendar"]');
+
+        await renderOnServer(calendar, ['2026-03-10']);
+        await expect(cell(page, 'March 2026', 'Tuesday, March 10, 2026')).toHaveAttribute('aria-selected', 'true');
+
+        await day(page, 'March 2026', 'Thursday, March 12, 2026').click();
+        await day(page, 'March 2026', 'Friday, March 13, 2026').click();
+        await renderOnServer(calendar, ['2026-03-12']);
+        await expect(cell(page, 'March 2026', 'Friday, March 13, 2026')).toHaveAttribute('aria-selected', 'true');
+
+        await renderOnServer(calendar, ['2026-03-13']);
+        await renderOnServer(calendar, []);
+        await expect(page.getByRole('gridcell', { selected: true })).toHaveCount(0);
+    });
+
+    test('keeps the displayed month after a morph', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/calendar/basic', { timers: 'fake' });
+        const calendar = page.locator('[data-slot="calendar"]');
+        const initialMonth = await calendar.innerHTML();
+        await page.getByRole('button', { name: 'Next month' }).click();
+        await expect(page.getByRole('grid', { name: 'April 2026' })).toBeVisible();
+
+        await calendar.evaluate((element, html) => {
+            element.innerHTML = html;
+        }, initialMonth);
+
+        await expect(page.getByRole('grid', { name: 'April 2026' })).toBeVisible();
     });
 });

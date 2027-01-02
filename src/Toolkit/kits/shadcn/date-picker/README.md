@@ -47,7 +47,7 @@ A date picker built by composing a `Popover` and a `Calendar`.
 
 There is no date picker component upstream: it is a composition, and so is this recipe. `DatePicker` hosts the `popover` and `date-picker` controllers on a single element, `DatePicker:Trigger` and `DatePicker:Input` expose an attributes bag to spread onto your own element, and the selection itself belongs to the nested `Calendar`.
 
-Dates are exchanged as `Y-m-d` strings, as in the `Calendar`. Set `selected` on both components: the `Calendar` owns the grid, while `DatePicker` needs it to render the formatted selection on the trigger server-side. Set `name` on the `Calendar` to mirror the selection into hidden inputs and submit it with a form.
+Dates are exchanged as `Y-m-d` strings, as in the `Calendar`. Set `selected` on both components: the `Calendar` owns the grid, while `DatePicker` needs it to render the formatted selection on the trigger server-side. Set `name` on the `Calendar` to mirror the selection into hidden fields, and submit it with a form or a Live Component.
 
 Picking a day formats it with `dateStyle` and `locale`, writes it into every `DatePicker:Value` and `DatePicker:Input`, and closes the popover once the selection is complete — in `range` mode, only after both ends are set. Pass `:closeOnSelect="false"` to keep it open.
 
