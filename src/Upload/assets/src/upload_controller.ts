@@ -261,7 +261,12 @@ export default class extends Controller<HTMLElement> {
         if (this.hasInputTarget && this.multipleValue) {
             this.inputTarget.multiple = true;
         }
+        // A page restored from the cache of Turbo still has the items of the previous controller
+        for (const item of this.findTarget('list')?.querySelectorAll('[data-ux-upload-item]') ?? []) {
+            item.remove();
+        }
         this.hydrate();
+        this.updateSummary();
         this.syncRequired();
         this.form = this.element.closest('form');
         if (this.form) {
@@ -349,8 +354,6 @@ export default class extends Controller<HTMLElement> {
         } catch {
             // Graceful degradation: hydration failure is non-fatal
         }
-
-        this.updateSummary();
     }
 
     /**

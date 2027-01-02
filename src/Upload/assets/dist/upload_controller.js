@@ -1059,7 +1059,9 @@ var upload_controller_default = class extends Controller {
 		});
 		this.previewCache = new PreviewCache();
 		if (this.hasInputTarget && this.multipleValue) this.inputTarget.multiple = true;
+		for (const item of this.findTarget("list")?.querySelectorAll("[data-ux-upload-item]") ?? []) item.remove();
 		this.hydrate();
+		this.updateSummary();
 		this.syncRequired();
 		this.form = this.element.closest("form");
 		if (this.form) connectFormSubmissionGuard(this.form);
@@ -1114,7 +1116,6 @@ var upload_controller_default = class extends Controller {
 				else this.showFileTypeIcon(fileId, entry.meta.mimeType, entry.meta.filename);
 			}
 		} catch {}
-		this.updateSummary();
 	}
 	selectFiles(event) {
 		if (this.isDisabled()) return;

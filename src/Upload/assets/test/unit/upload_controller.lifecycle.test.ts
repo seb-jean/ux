@@ -186,6 +186,43 @@ describe('UxUploadController: lifecycle', () => {
         });
     });
 
+    describe('page restored from the cache of Turbo', () => {
+        const restore = async (element: HTMLElement): Promise<HTMLElement> => {
+            const snapshot = element.cloneNode(true) as HTMLElement;
+            element.replaceWith(snapshot);
+            await tick();
+
+            return snapshot;
+        };
+
+        it('shows a completed file once', async () => {
+            mockSuccessfulUpload('up-1', 'report.pdf', 4, 'application/pdf', 'tok-1');
+            const element = await mount({ multiple: true });
+            triggerFileSelect(element, [new File(['data'], 'report.pdf', { type: 'application/pdf' })]);
+            await waitForCompletedItems(element);
+
+            const restored = await restore(element);
+
+            const names = Array.from(restored.querySelectorAll('[data-ux-upload-name]'), (name) => name.textContent);
+            expect(names).toEqual(['report.pdf']);
+        });
+
+        it('forgets the files that were not uploaded', async () => {
+            const element = await mount({ multiple: true, autoUpload: false });
+            triggerFileSelect(element, [new File(['a'], 'a.txt'), new File(['b'], 'b.txt')]);
+            const summary = '[data-ux-upload-target="summary"]';
+            const start = '[data-ux-upload-target="start"]';
+            expect(element.querySelector<HTMLElement>(summary)?.hidden).toBe(false);
+            expect(element.querySelector<HTMLElement>(start)?.hidden).toBe(false);
+
+            const restored = await restore(element);
+
+            expect(restored.querySelectorAll('[data-ux-upload-item]')).toHaveLength(0);
+            expect(restored.querySelector<HTMLElement>(summary)?.hidden).toBe(true);
+            expect(restored.querySelector<HTMLElement>(start)?.hidden).toBe(true);
+        });
+    });
+
     describe('form submission while uploading', () => {
         const startPendingUpload = async (element: HTMLElement): Promise<HTMLElement> => {
             queueResponses(vi.mocked(fetch), [
