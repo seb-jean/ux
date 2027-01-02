@@ -262,6 +262,8 @@ export default class extends Controller {
         }
         if (this.hasHiddenSelectTarget) {
             this.hiddenSelectTarget.options[0].value = this.valueValue;
+            // Safari only checks again that a required select has a value when the select itself is set.
+            this.hiddenSelectTarget.value = this.valueValue;
         }
     }
 
