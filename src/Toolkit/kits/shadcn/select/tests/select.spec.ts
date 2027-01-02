@@ -296,6 +296,57 @@ describeRecipe('shadcn/select', () => {
         expect(await input.evaluate((element: HTMLInputElement) => element.checkValidity())).toBe(true);
     });
 
+    test('sends the events of its form field when the value changes', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/select/invalid');
+        const root = page.locator('[data-slot="select"]');
+        await root.evaluate((element) => {
+            element.dataset.events = '';
+            for (const type of ['input', 'change']) {
+                element.addEventListener(type, (event) => {
+                    const { name, value } = event.target as HTMLSelectElement;
+                    element.dataset.events += `${type} ${name}=${value};`;
+                });
+            }
+        });
+        const selectBanana = async () => {
+            await page.getByRole('combobox').click();
+            await page.getByRole('option', { name: 'Banana', exact: true }).click();
+            await expect(page.getByRole('listbox')).toBeHidden();
+        };
+
+        await selectBanana();
+        await expect(root).toHaveAttribute('data-events', 'input fruit=banana;change fruit=banana;');
+
+        await selectBanana();
+        await expect(root).toHaveAttribute('data-events', 'input fruit=banana;change fruit=banana;');
+    });
+
+    test('follows the value of the server, unless it is late', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/select/default');
+        const trigger = page.getByRole('combobox');
+        const select = async (name: string) => {
+            await trigger.click();
+            await page.getByRole('option', { name, exact: true }).click();
+            await expect(page.getByRole('listbox')).toBeHidden();
+        };
+        const renderOnServer = (value: string) =>
+            page
+                .locator('[data-slot="select"]')
+                .evaluate((element, value) => element.setAttribute('data-select-server-value', value), value);
+
+        await renderOnServer('apple');
+        await expect(trigger).toHaveText('Apple');
+
+        await select('Banana');
+        await select('Blueberry');
+        await renderOnServer('banana');
+        await expect(trigger).toHaveText('Blueberry');
+
+        await renderOnServer('blueberry');
+        await renderOnServer('');
+        await expect(trigger).toHaveText('Select a fruit');
+    });
+
     test('places the selected item of a scrolled list over the trigger', async ({ page, gotoExample }) => {
         await gotoExample('shadcn/select/scrollable');
         const trigger = page.getByRole('combobox');
@@ -564,6 +615,20 @@ describeRecipe('shadcn/select', () => {
         await expect(content).toBeVisible();
         await expect(content).toHaveAttribute('popover', 'manual');
         await expect(page.getByRole('option', { name: 'Apple', exact: true })).toBeFocused();
+    });
+
+    test('keeps the label of the selected item after a morph', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/select/default');
+        const trigger = page.getByRole('combobox');
+        await trigger.click();
+        await page.getByRole('option', { name: 'Banana', exact: true }).click();
+
+        // As a morph would: the server only knows the placeholder.
+        await page.locator('[data-slot="select-value"]').evaluate((element) => {
+            element.firstChild!.nodeValue = element.dataset.placeholder!;
+        });
+
+        await expect(trigger).toHaveText('Banana');
     });
 
     test('cleans up when its content is removed, and still toggles', async ({ page, gotoExample }) => {

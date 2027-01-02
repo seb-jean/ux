@@ -19,11 +19,17 @@ export default class extends Controller {
     static values = {
         open: { type: Boolean, default: false },
         value: { type: String, default: '' },
+        // The value selected by the server, which replaces the selection when it changes.
+        server: { type: String, default: '' },
     };
 
     _typeahead = '';
     _typeaheadTimeout = null;
     #anchor = `--select-${++anchors}`;
+    #connected = false;
+    #choices = [];
+    // The server always renders the placeholder, which a morph by Turbo or by a Live Component puts back.
+    #valueObserver = new MutationObserver(() => this._syncSelection());
 
     connect() {
         this._onOutsideClick = this._onOutsideClick.bind(this);
@@ -32,12 +38,21 @@ export default class extends Controller {
         if (this.openValue) {
             this.open({ focus: false });
         }
+        this.#connected = true;
     }
 
     disconnect() {
         document.removeEventListener('click', this._onOutsideClick, true);
         window.clearTimeout(this._typeaheadTimeout);
         this._setState(false);
+    }
+
+    valueTargetConnected(value) {
+        this.#valueObserver.observe(value, { childList: true, characterData: true, subtree: true });
+    }
+
+    valueTargetDisconnected() {
+        this.#valueObserver.disconnect();
     }
 
     contentTargetConnected(content) {
@@ -224,8 +239,29 @@ export default class extends Controller {
         this._syncSelection();
     }
 
+    serverValueChanged() {
+        // The server also renders the choices of the user, who may have made other ones in the meantime.
+        const choice = this.#choices.lastIndexOf(this.serverValue);
+        if (-1 !== choice) {
+            this.#choices.splice(0, choice + 1);
+        } else if (this.#connected) {
+            this.#choices = [];
+            this.valueValue = this.serverValue;
+        }
+    }
+
     _select(item) {
+        const hasChanged = item.dataset.value !== this.valueValue;
         this.valueValue = item.dataset.value;
+        if (hasChanged) {
+            this.#choices.push(this.valueValue);
+            if (this.hasHiddenSelectTarget) {
+                // Like the native select it stands for, so that a Live Component or a listener on the form sees the new value.
+                this.hiddenSelectTarget.options[0].value = this.valueValue;
+                this.hiddenSelectTarget.dispatchEvent(new Event('input', { bubbles: true }));
+                this.hiddenSelectTarget.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
         this.dispatch('change', {
             detail: { value: this.valueValue, label: this._labelOf(item) },
             bubbles: true,
@@ -254,8 +290,10 @@ export default class extends Controller {
         }
 
         if (this.hasValueTarget) {
-            const label = selected ? this._labelOf(selected) : '';
-            this.valueTarget.textContent = label || this.valueTarget.dataset.placeholder || '';
+            const label = (selected && this._labelOf(selected)) || this.valueTarget.dataset.placeholder || '';
+            if (this.valueTarget.textContent !== label) {
+                this.valueTarget.textContent = label;
+            }
         }
         if (this.hasTriggerTarget) {
             this.triggerTarget.dataset.hasValue = String(Boolean(selected));
