@@ -17,6 +17,8 @@
 - [Shadcn] Fix `Sidebar` failing to initialize when its persistence cookie contains a malformed percent-encoded value
 - [Shadcn] Fix `questionnaire` moving to the next question, or submitting the form, on the `Enter` that confirms an IME conversion
 - [Shadcn] Fix `combobox` selecting the highlighted item on the `Enter` that confirms an IME conversion, and closing on the `Escape` that cancels it
+- [Shadcn] Fix `calendar` and `date-picker` sending their selection neither to a Live Component nor to the `change` listeners of their form, and showing the initial month again after a morph
+- [Shadcn] Fix `calendar` submitting another date than the displayed one after a reload in Firefox
 
 ## 3.9.1
 

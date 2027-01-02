@@ -1,7 +1,7 @@
 {%- props
     ## 'single'|'multiple'|'range' The selection mode.
     mode = 'single',
-    ## string|null The name of the hidden inputs holding the selection, so the calendar can be submitted with a form.
+    ## string|null The name of the hidden fields holding the selection, so the calendar can be submitted with a form.
     name = null,
     ## string|array<string>|null The initially selected dates, as `Y-m-d` strings. In `range` mode, the first entry is the start and the second one the end.
     selected = null,
@@ -87,9 +87,9 @@
     data-mode="{{ mode }}"
     data-calendar-mode-value="{{ mode }}"
     data-calendar-locale-value="{{ _locale }}"
-    data-calendar-name-value="{{ name }}"
     data-calendar-month-value="{{ _month }}"
     data-calendar-selected-value="{{ _selected|json_encode }}"
+    data-calendar-server-value="{{ _selected|json_encode }}"
     data-calendar-disabled-value="{{ _disabled|json_encode }}"
     data-calendar-modifiers-value="{{ _modifiers is empty ? '{}' : _modifiers|json_encode }}"
     data-calendar-today-value="{{ _today }}"
@@ -266,9 +266,11 @@
             <input type="hidden" name="{{ name }}[from]" value="{{ _rangeStart }}" data-calendar-target="input" data-role="from" />
             <input type="hidden" name="{{ name }}[to]" value="{{ _rangeEnd }}" data-calendar-target="input" data-role="to" />
         {%- elseif 'multiple' == mode -%}
-            {%- for _date in _selected -%}
-                <input type="hidden" name="{{ name }}[]" value="{{ _date }}" data-calendar-target="input" />
-            {%- endfor -%}
+            <select name="{{ name }}[]" multiple hidden data-calendar-target="input">
+                {%- for _date in _selected -%}
+                    <option value="{{ _date }}" selected></option>
+                {%- endfor -%}
+            </select>
         {%- else -%}
             <input type="hidden" name="{{ name }}" value="{{ _selected|first }}" data-calendar-target="input" />
         {%- endif -%}

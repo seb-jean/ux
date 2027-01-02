@@ -14,9 +14,9 @@ const DAY = 86400000;
  *
  * @value  mode            The selection mode, one of `single`, `multiple` or `range`.
  * @value  locale          The locale used to format the caption and day labels, falling back to the document language.
- * @value  name            The name of the hidden inputs mirroring the selection.
  * @value  month           The first displayed month, as a `Y-m-d` string.
  * @value  selected        The selected dates, as `Y-m-d` strings.
+ * @value  server          The dates selected by the server, which replace the selection when they change.
  * @value  disabled        The dates that cannot be selected, as `Y-m-d` strings.
  * @value  modifiers       Extra flags keyed by name, each holding a list of `Y-m-d` strings.
  * @value  today           The date considered as today, as a `Y-m-d` string.
@@ -32,7 +32,7 @@ const DAY = 86400000;
  * @target month           A displayed month, holding its caption and its grid.
  * @target previous        The button moving the calendar to the previous month.
  * @target next            The button moving the calendar to the next month.
- * @target input           A hidden input mirroring the selection.
+ * @target input           A hidden field mirroring the selection.
  * @action previousMonth   Moves the calendar one month backwards.
  * @action nextMonth       Moves the calendar one month forwards.
  * @action goToMonth       Moves the calendar to the month and year picked in the dropdowns.
@@ -48,9 +48,9 @@ export default class extends Controller {
     static values = {
         mode: { type: String, default: 'single' },
         locale: String,
-        name: String,
         month: String,
         selected: Array,
+        server: Array,
         disabled: Array,
         modifiers: Object,
         today: String,
@@ -71,6 +71,13 @@ export default class extends Controller {
     #rendered = null;
     #inPopover = false;
     #formatters = {};
+    #choices = [];
+    // A morph by Turbo or by a Live Component shows the month of the server, but keeps the one of the user in the attributes.
+    #morphObserver = new MutationObserver(() => {
+        this.#rendered = null;
+        this.#render();
+        this.#syncInputs();
+    });
 
     connect() {
         this.#focusDate =
@@ -84,6 +91,18 @@ export default class extends Controller {
             focusableDay.autofocus = this.#inPopover;
         }
         this.#connected = true;
+        // Firefox restores the value that the inputs had before the page was reloaded.
+        this.#syncInputs();
+        this.#morphObserver.observe(this.element, {
+            attributeFilter: ['value'],
+            characterData: true,
+            childList: true,
+            subtree: true,
+        });
+    }
+
+    disconnect() {
+        this.#morphObserver.disconnect();
     }
 
     previousMonth() {
@@ -126,7 +145,23 @@ export default class extends Controller {
             this.monthValue = `${date.slice(0, 7)}-01`;
         }
 
-        this.selectedValue = this.#nextSelection(date);
+        this.changeSelection(this.#nextSelection(date));
+    }
+
+    // Also called by the `DatePicker` when a date is typed.
+    changeSelection(dates) {
+        if (dates.join(',') === this.selectedValue.join(',')) {
+            return;
+        }
+
+        this.selectedValue = dates;
+        this.#choices.push(dates.join(','));
+
+        // Like native fields, so that a Live Component or a listener on the form sees the new selection.
+        for (const input of this.#syncInputs()) {
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
     }
 
     handleKeydown(event) {
@@ -237,6 +272,17 @@ export default class extends Controller {
         this.dispatch('select', { detail: { selected: this.selectedValue, mode: this.modeValue } });
     }
 
+    serverValueChanged() {
+        // The server also renders the choices of the user, who may have made other ones in the meantime.
+        const choice = this.#choices.lastIndexOf(this.serverValue.join(','));
+        if (-1 !== choice) {
+            this.#choices.splice(0, choice + 1);
+        } else if (this.#connected) {
+            this.#choices = [];
+            this.selectedValue = this.serverValue;
+        }
+    }
+
     get #canGoPrevious() {
         return '' === this.startMonthValue || this.monthValue > this.startMonthValue;
     }
@@ -281,6 +327,8 @@ export default class extends Controller {
         for (const button of this.nextTargets) {
             button.setAttribute('aria-disabled', String(!this.#canGoNext));
         }
+
+        this.#morphObserver.takeRecords();
     }
 
     #renderMonth(monthElement, index) {
@@ -377,39 +425,24 @@ export default class extends Controller {
         return this.selectedValue.includes(date) ? [] : [date];
     }
 
+    // Returns the inputs whose value has changed.
     #syncInputs() {
-        if ('' === this.nameValue) {
-            return;
-        }
+        const changed = this.inputTargets.filter((input) => {
+            if ('multiple' === this.modeValue) {
+                input.replaceChildren(...this.selectedValue.map((date) => new Option('', date, true, true)));
 
-        if ('range' === this.modeValue) {
-            const [from, to] = this.selectedValue;
-            for (const input of this.inputTargets) {
-                input.value = ('from' === input.dataset.role ? from : to) ?? '';
+                return true;
             }
 
-            return;
-        }
+            const previous = input.value;
+            input.value = this.selectedValue['to' === input.dataset.role ? 1 : 0] ?? '';
 
-        if ('multiple' !== this.modeValue) {
-            if (this.hasInputTarget) {
-                this.inputTarget.value = this.selectedValue[0] ?? '';
-            }
+            return previous !== input.value;
+        });
 
-            return;
-        }
+        this.#morphObserver.takeRecords();
 
-        for (const input of this.inputTargets) {
-            input.remove();
-        }
-        for (const date of this.selectedValue) {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = `${this.nameValue}[]`;
-            input.value = date;
-            input.setAttribute(`data-${this.identifier}-target`, 'input');
-            this.element.append(input);
-        }
+        return changed;
     }
 
     #isDisabled(date) {

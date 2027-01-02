@@ -28,7 +28,7 @@ A calendar for selecting a single date, several dates, or a range of dates.
 />
 ```
 
-Dates are exchanged as `Y-m-d` strings. When `name` is set, the selection is mirrored into hidden inputs (`name`, `name[]` in `multiple` mode, `name[from]` and `name[to]` in `range` mode) so the calendar can be submitted with a form. Selecting a date also dispatches a `calendar:select` event, and navigating to another month dispatches a `calendar:month-change` event; both bubble, so an ancestor element can listen for them. This is the way to react to the selection without reading the hidden inputs.
+Dates are exchanged as `Y-m-d` strings. When `name` is set, the selection is mirrored into hidden fields (`name`, `name[]` in `multiple` mode, `name[from]` and `name[to]` in `range` mode) so the calendar can be submitted with a form. They dispatch the `input` and `change` events of a native field, so a Live Component gets the new selection. Selecting a date also dispatches a `calendar:select` event, and navigating to another month dispatches a `calendar:month-change` event; both bubble, so an ancestor element can listen for them. This is the way to react to the selection without reading the hidden fields.
 
 ## Examples
 
@@ -74,6 +74,7 @@ Use `mode="multiple"` to select any number of individual dates.
     <twig:Card:Content class="p-0">
         <twig:Calendar
             mode="multiple"
+            name="days"
             today="2026-03-15"
             month="2026-03-01"
             :selected="['2026-03-04', '2026-03-11', '2026-03-18']"
