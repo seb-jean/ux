@@ -54,6 +54,13 @@ class ProductType extends AbstractType
                     'createOnBlur' => true,
                 ],
             ])
+            ->add('color', ColorAutocompleteType::class, [
+                'mapped' => false,
+            ])
+            ->add('colors', ColorAutocompleteType::class, [
+                'multiple' => true,
+                'mapped' => false,
+            ])
             ->add('portionSizeResetOnFocus', ChoiceType::class, [
                 'choices' => [
                     'small' => 's',

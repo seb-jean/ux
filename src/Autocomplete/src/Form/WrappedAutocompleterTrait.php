@@ -72,7 +72,9 @@ trait WrappedAutocompleterTrait
     private function getForm(): FormInterface
     {
         if (null === $this->form) {
-            $this->form = $this->formFactory->create($this->formType, options: $this->options);
+            $this->form = $this->formFactory->createBuilder($this->formType, options: $this->options)
+                ->setAttribute('autocomplete_all_choices', true)
+                ->getForm();
         }
 
         return $this->form;
