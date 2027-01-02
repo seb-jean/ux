@@ -764,6 +764,11 @@ final class LiveComponentHydrator
             }
         }
 
+        // an empty field sends an empty string
+        if ('' === $value && $allowsNull && (is_a($className, \DateTimeInterface::class, true) || is_a($className, AbstractUid::class, true))) {
+            return null;
+        }
+
         // date time
         if (is_a($className, \DateTimeInterface::class, true)) {
             if (\DateTimeInterface::class === $className) {
