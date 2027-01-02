@@ -263,3 +263,58 @@ test('Can move a map in the DOM', async ({ page }) => {
     await expect(map.locator('.leaflet-control-container')).toHaveCount(1);
     expect(errors).toEqual([]);
 });
+
+test('Fits the bounds of a map that was hidden when it was created', async ({ page }) => {
+    await page.route('**/ux-map/with-markers-and-fit-bounds-to-markers?*', async (route) => {
+        const response = await route.fetch();
+        const html = await response.text();
+        await route.fulfill({ response, body: html.replace('data-testid="map"', 'data-testid="map" hidden') });
+    });
+    await page.goto('/ux-map/with-markers-and-fit-bounds-to-markers?renderer=leaflet');
+
+    const map = page.getByTestId('map');
+    const markers = map.locator('.leaflet-marker-icon');
+    const expectDistanceBetweenMarkers = (expected: (distance: number) => void) =>
+        expect(async () => {
+            const [paris, lyon] = [await markers.nth(0).boundingBox(), await markers.nth(1).boundingBox()];
+            expected(lyon!.y - paris!.y);
+        }).toPass({ timeout: 5000 });
+    await expect(markers).toHaveCount(2);
+    await expect(map).toBeHidden();
+
+    await map.evaluate((element) => element.removeAttribute('hidden'));
+    await expectMapToBeVisible(page);
+    await expectDistanceBetweenMarkers((distance) => expect(distance).toBeGreaterThan(300));
+
+    // The zoom chosen by the user is kept when the map is hidden and shown again
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    await expectDistanceBetweenMarkers((distance) => expect(distance).toBeLessThan(300));
+    await map.evaluate(async (element) => {
+        for (const hidden of [true, false]) {
+            element.toggleAttribute('hidden', hidden);
+            // Longer than the animation of a zoom
+            await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+    });
+    await expectDistanceBetweenMarkers((distance) => expect(distance).toBeLessThan(300));
+});
+
+test('Follows the size of its container', async ({ page }) => {
+    await page.goto('/ux-map/with-markers-and-fit-bounds-to-markers?renderer=leaflet');
+    await expectMapToBeVisible(page);
+
+    const map = page.getByTestId('map');
+    await map.evaluate((element) => element.style.setProperty('height', '900px'));
+
+    await expect(async () => {
+        const bottom = await map.evaluate((element) => {
+            const tiles = [...element.querySelectorAll('.leaflet-tile')];
+
+            return (
+                Math.max(...tiles.map((tile) => tile.getBoundingClientRect().bottom)) -
+                element.getBoundingClientRect().bottom
+            );
+        });
+        expect(bottom).toBeGreaterThanOrEqual(0);
+    }).toPass({ timeout: 5000 });
+});

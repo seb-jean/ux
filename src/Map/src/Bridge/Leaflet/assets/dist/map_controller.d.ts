@@ -212,6 +212,7 @@ type MapOptions = Pick<MapOptions$1, 'attributionControl' | 'zoomControl'> & {
 };
 export default class export_default extends export_default$1<MapOptions, MapOptions$1, L.Map, MarkerOptions, L.Marker, PopupOptions, L.Popup, PolylineOptions, L.Polygon, PolylineOptions, L.Polyline, CircleOptions, L.Circle, PolylineOptions, L.Rectangle> {
   map: L.Map;
+  private resizeObserver;
   connect(): void;
   disconnect(): void;
   centerValueChanged(): void;
@@ -251,6 +252,7 @@ export default class export_default extends export_default$1<MapOptions, MapOpti
     element: L.Marker;
   }): void;
   protected doFitBoundsToMarkers(): void;
+  private updateSize;
   private closePopups;
 }
 export {};
