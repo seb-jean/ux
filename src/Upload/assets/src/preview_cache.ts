@@ -63,6 +63,43 @@ export class PreviewCache {
     }
 
     /**
+     * Delete the thumbnail of a removed upload.
+     */
+    async remove(token: string): Promise<void> {
+        if (!PreviewCache.isSupported()) {
+            return;
+        }
+
+        try {
+            const cache = await caches.open(this.cacheName);
+            await cache.delete(this.buildKey(token));
+        } catch {
+            // Graceful degradation: prune() deletes it once the token has expired
+        }
+    }
+
+    /**
+     * Delete the thumbnails whose token has expired, which no form can submit anymore.
+     */
+    async prune(): Promise<void> {
+        if (!PreviewCache.isSupported()) {
+            return;
+        }
+
+        try {
+            const cache = await caches.open(this.cacheName);
+            for (const request of await cache.keys()) {
+                const token = new URLSearchParams(decodeURIComponent(request.url.split('/').pop() ?? ''));
+                if (Number(token.get('x')) * 1000 < Date.now()) {
+                    await cache.delete(request);
+                }
+            }
+        } catch {
+            // Graceful degradation: the next field with previews tries again
+        }
+    }
+
+    /**
      * Check for CacheStorage + Canvas support.
      * Returns false in Node/test environments where these APIs are unavailable.
      */

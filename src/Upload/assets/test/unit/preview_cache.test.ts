@@ -17,6 +17,8 @@ function createMockCaches() {
             const resp = store.get(key);
             return resp ? resp.clone() : undefined;
         }),
+        delete: vi.fn(async (key: string | { url: string }) => store.delete(typeof key === 'string' ? key : key.url)),
+        keys: vi.fn(async () => Array.from(store.keys(), (url) => ({ url }))),
     };
 
     return {
@@ -113,6 +115,37 @@ describe('PreviewCache', () => {
 
             const result = await cache.retrieve('my-token');
             expect(result).toMatch(/^blob:/);
+        });
+    });
+
+    describe('remove', () => {
+        it('deletes the thumbnail of this token only', async () => {
+            await mockCaches.mockCache.put('/_ux-upload-preview/removed', new Response('removed'));
+            await mockCaches.mockCache.put('/_ux-upload-preview/kept', new Response('kept'));
+
+            await cache.remove('removed');
+
+            await expect(cache.retrieve('removed')).resolves.toBeNull();
+            await expect(cache.retrieve('kept')).resolves.toMatch(/^blob:/);
+        });
+    });
+
+    describe('prune', () => {
+        it('deletes the thumbnails whose token has expired', async () => {
+            const now = Math.floor(Date.now() / 1000);
+            const expired = `k=u&f=a%2Fb.png&x=${now - 60}`;
+            const valid = `k=u&f=a%2Fb.png&x=${now + 60}`;
+            for (const token of [expired, valid]) {
+                await mockCaches.mockCache.put(
+                    `/_ux-upload-preview/${encodeURIComponent(token)}`,
+                    new Response('thumbnail')
+                );
+            }
+
+            await cache.prune();
+
+            await expect(cache.retrieve(expired)).resolves.toBeNull();
+            await expect(cache.retrieve(valid)).resolves.toMatch(/^blob:/);
         });
     });
 });
