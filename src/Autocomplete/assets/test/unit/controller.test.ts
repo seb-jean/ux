@@ -739,6 +739,23 @@ describe('AutocompleteController', () => {
         expect(fetchMock.requests()[1].url).toEqual('http://localhost:3000/path/to/autocomplete?query=foo');
     });
 
+    it.each([
+        ['/path/to/autocomplete', 'XMLHttpRequest'],
+        ['https://api.example.com/autocomplete', null],
+    ])('only marks the requests to its own origin as AJAX requests: %s', async (url, expected) => {
+        const { tomSelect } = await startAutocompleteTest(`
+            <select data-controller="autocomplete" data-autocomplete-url-value="${url}"></select>
+        `);
+        fetchMock.mockResponseOnce(JSON.stringify({ results: [] }));
+
+        userEvent.click(tomSelect.control_input);
+
+        await waitFor(() => {
+            expect(fetchMock.requests()).toHaveLength(1);
+        });
+        expect(fetchMock.requests()[0].headers.get('X-Requested-With')).toBe(expected);
+    });
+
     it('limits updates when min-characters', async () => {
         const { container, tomSelect } = await startAutocompleteTest(`
             <label for="the-select">Items</label>

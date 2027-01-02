@@ -170,7 +170,8 @@ var controller_default = class extends Controller {
 			},
 			load: function(query, callback) {
 				const url = this.getUrl(query);
-				fetch(url).then((response) => response.json()).then((json) => {
+				const isSameOrigin = new URL(url, document.baseURI).origin === window.location.origin;
+				fetch(url, isSameOrigin ? { headers: { "X-Requested-With": "XMLHttpRequest" } } : {}).then((response) => response.json()).then((json) => {
 					this.setNextUrl(query, json.next_page);
 					loadedQuery = query;
 					hasLoadedOptions = true;
