@@ -2,6 +2,8 @@ import { Controller } from '@hotwired/stimulus';
 
 // The native path needs both: a popover without anchor positioning would be centred by the browser.
 const native = HTMLElement.prototype.hasOwnProperty('popover') && CSS.supports('position-area', 'block-end');
+// The options of Base UI, so that "sao" matches "São Paulo".
+const collator = new Intl.Collator(undefined, { usage: 'search', sensitivity: 'base', ignorePunctuation: true });
 let anchors = 0;
 
 /**
@@ -148,7 +150,7 @@ export default class extends Controller {
         let matched = 0;
 
         for (const item of this.itemTargets) {
-            const matches = '' === query || this.#labelOf(item).toLowerCase().includes(query);
+            const matches = '' === query || this.#contains(this.#labelOf(item), query);
             item.hidden = !matches;
             matched += matches ? 1 : 0;
         }
@@ -288,7 +290,7 @@ export default class extends Controller {
     }
 
     get #query() {
-        return (this.inputTargets[0]?.value ?? '').trim().toLowerCase();
+        return (this.inputTargets[0]?.value ?? '').trim();
     }
 
     // The text input carries the selection, unless a `Combobox:Value` or chips already display it,
@@ -314,6 +316,16 @@ export default class extends Controller {
 
     #visibleItems() {
         return this.itemTargets.filter((item) => !item.hidden && 'true' !== item.dataset.disabled);
+    }
+
+    #contains(text, query) {
+        for (let start = 0; start <= text.length - query.length; start++) {
+            if (0 === collator.compare(text.slice(start, start + query.length), query)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     #labelOf(item) {
