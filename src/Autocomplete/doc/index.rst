@@ -519,6 +519,8 @@ There are three important things:
    needed.
 #. Inside ``configureOptions()``, you can configure the field with any
    ``ChoiceType`` option. Choices are filtered and paginated automatically.
+   The page only contains the selected choices, the others are loaded from
+   the Ajax endpoint.
 
 Use it in your form the same way as the entity version:
 

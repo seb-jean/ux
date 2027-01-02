@@ -7,6 +7,8 @@
   **BC note:** HTML in these messages is now displayed as text. To keep HTML, replace the Tom Select `render` templates in an `autocomplete:pre-connect` listener.
 - Return the translated labels and the groups of the choices from the endpoint of an `AutocompleteChoiceType` field.
   **BC note:** when the choices have groups, the `results` of the JSON response are now `{options, optgroups}`, like for the entity fields.
+- Render only the selected choices of an `AutocompleteChoiceType` field, so that typing in the field filters the choices.
+  **BC note:** without JavaScript, the field now only shows its selected choices, like the entity fields. And a required field without placeholder no longer has its first choice preselected: add a `NotBlank` constraint if you relied on it.
 
 ## 3.9.1
 

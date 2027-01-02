@@ -109,6 +109,29 @@ class AutocompleteFormRenderingTest extends KernelTestCase
         ;
     }
 
+    public function testChoiceFieldOnlyRendersItsSelectedChoices(): void
+    {
+        $this->browser()
+            ->throwExceptions()
+            ->get('/test-form')
+            // only the placeholder: the endpoint returns the choices
+            ->assertElementCount('#product_color option', 1)
+            ->assertElementCount('#product_colors option', 0)
+            ->post('/test-form', [
+                'body' => [
+                    'product' => [
+                        'color' => 'green',
+                        'colors' => ['cyan', 'red'],
+                    ],
+                ],
+            ])
+            ->assertElementCount('#product_color option', 2)
+            ->assertSeeElement('#product_color option[value="green"][selected]')
+            ->assertElementCount('#product_colors option[selected]', 2)
+            ->assertElementCount('#product_colors option', 2)
+        ;
+    }
+
     public function testMultipleDoesNotFailWithoutSelectedChoices(): void
     {
         $this->browser()
