@@ -314,7 +314,9 @@ export default class extends Controller {
             // the 'this.XXX' calls inside this method fail
             load: function (query: string, callback: TomLoadCallback) {
                 const url = this.getUrl(query);
-                fetch(url)
+                // Keeps Symfony from redirecting to this URL after a login, when the session has expired
+                const isSameOrigin = new URL(url, document.baseURI).origin === window.location.origin;
+                fetch(url, isSameOrigin ? { headers: { 'X-Requested-With': 'XMLHttpRequest' } } : {})
                     .then((response) => response.json())
                     // important: next_url must be set before invoking callback()
                     .then((json) => {
