@@ -22,6 +22,21 @@ async function settle(page: Page): Promise<void> {
         .evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
 }
 
+// Lists the native events of the form field of the combobox, with the values it then submits.
+async function recordFieldEvents(combobox: Locator): Promise<void> {
+    await combobox.evaluate((element) => {
+        element.dataset.events = '';
+        for (const type of ['input', 'change']) {
+            element.addEventListener(type, (event) => {
+                const field = event.target as HTMLInputElement | HTMLSelectElement;
+                const values =
+                    'options' in field ? [...field.selectedOptions].map(({ value }) => value) : [field.value];
+                element.dataset.events += `${type} ${field.name}=${values};`;
+            });
+        }
+    });
+}
+
 const GAP = 6;
 const placements = [
     { side: 'top', align: 'start' },
@@ -326,6 +341,27 @@ describeRecipe('shadcn/combobox', () => {
         await expect(input).toBeFocused();
     });
 
+    test('sends the events of its form field when the selection changes', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/combobox/clear-button');
+        const root = page.locator('[data-slot="combobox"]');
+        await recordFieldEvents(root);
+
+        await page.getByRole('combobox').click();
+        await page.getByRole('option', { name: 'Next.js' }).click();
+        await expect(page.getByRole('listbox')).toBeHidden();
+        await expect(root).toHaveAttribute('data-events', '');
+
+        await page.getByRole('combobox').click();
+        await page.getByRole('option', { name: 'Astro' }).click();
+        await expect(root).toHaveAttribute('data-events', 'input framework=Astro;change framework=Astro;');
+
+        await page.getByRole('button', { name: 'Clear selection' }).click();
+        await expect(root).toHaveAttribute(
+            'data-events',
+            /change framework=Astro;input framework=;change framework=;$/
+        );
+    });
+
     test('does not open when disabled', async ({ page, gotoExample }) => {
         await gotoExample('shadcn/combobox/disabled');
         const input = page.getByRole('combobox');
@@ -364,7 +400,7 @@ describeRecipe('shadcn/combobox', () => {
                 'Remix',
             ]);
             await expect(page.getByRole('option', { selected: true })).toHaveText(['Next.js', 'Remix']);
-            await expect(page.locator('input[type="hidden"][name="frameworks[]"]')).toHaveCount(2);
+            await expect(page.locator('select[name="frameworks[]"]')).toHaveValues(['Next.js', 'Remix']);
         },
     });
 
@@ -384,7 +420,52 @@ describeRecipe('shadcn/combobox', () => {
         await input.press('Backspace');
 
         await expect(chips).toHaveCount(0);
-        await expect(page.locator('input[type="hidden"][name="frameworks[]"]')).toHaveCount(0);
+        await expect(page.locator('select[name="frameworks[]"]')).toHaveValues([]);
+    });
+
+    test('sends the events of its form field when a chip is added or removed', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/combobox/multiple');
+        const root = page.locator('[data-slot="combobox"]');
+        await recordFieldEvents(root);
+        await page.getByRole('combobox').click();
+
+        await page.getByRole('option', { name: 'Remix' }).click();
+        await expect(root).toHaveAttribute(
+            'data-events',
+            'input frameworks[]=Next.js,Remix;change frameworks[]=Next.js,Remix;'
+        );
+
+        await page.getByRole('button', { name: 'Remove' }).first().click();
+        await expect(root).toHaveAttribute('data-events', /;input frameworks\[\]=Remix;change frameworks\[\]=Remix;$/);
+
+        await page.getByRole('combobox').press('Backspace');
+        await expect(root).toHaveAttribute('data-events', /;input frameworks\[\]=;change frameworks\[\]=;$/);
+    });
+
+    test('follows the selection of the server, unless it is late', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/combobox/multiple');
+        const chips = page.locator('[data-slot="combobox-chips"] [data-slot="combobox-chip"]');
+        const renderOnServer = (values: string[]) =>
+            page
+                .locator('[data-slot="combobox"]')
+                .evaluate(
+                    (element, value) => element.setAttribute('data-combobox-server-value', value),
+                    JSON.stringify(values)
+                );
+
+        await renderOnServer(['Astro']);
+        await expect(chips).toHaveText(['Astro']);
+
+        await page.getByRole('combobox').click();
+        await page.getByRole('option', { name: 'Remix' }).click();
+        await page.getByRole('option', { name: 'Nuxt.js' }).click();
+        await renderOnServer(['Astro', 'Remix']);
+        await expect(chips).toHaveText(['Astro', 'Remix', 'Nuxt.js']);
+
+        await renderOnServer(['Astro', 'Remix', 'Nuxt.js']);
+        await renderOnServer([]);
+        await expect(chips).toHaveCount(0);
+        await expect(page.locator('select[name="frameworks[]"]')).toHaveValues([]);
     });
 
     testState('opens from a button', {
@@ -591,6 +672,33 @@ describeRecipe('shadcn/combobox', () => {
 
         expect(stateRightAfter).toBe('closed');
         await expect(input).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    test('keeps the label of the selected item after a morph', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/combobox/custom-items');
+        const input = page.getByRole('combobox');
+        await input.click();
+        await page.getByRole('option', { name: 'France' }).click();
+        await expect(input).toHaveValue('France');
+
+        // As a morph would: the server only knows the value.
+        await input.evaluate((element: HTMLInputElement) => {
+            element.setAttribute('value', 'france');
+            element.value = 'france';
+        });
+
+        await expect(input).toHaveValue('France');
+    });
+
+    test('keeps the text typed by the user after a morph', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/combobox/default');
+        const input = page.getByRole('combobox');
+        await input.fill('nux');
+
+        await input.evaluate((element) => element.setAttribute('value', 'next'));
+
+        await expect(input).toHaveValue('nux');
+        await expect(page.getByRole('option')).toHaveText(['Nuxt.js']);
     });
 
     test('opens again after a morph strips what the controller set', async ({ page, gotoExample }) => {

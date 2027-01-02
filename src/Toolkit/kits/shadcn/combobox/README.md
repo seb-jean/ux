@@ -38,6 +38,8 @@ Autocomplete input with a list of suggestions.
 </twig:Combobox>
 ```
 
+Set `name` to submit the selection with a form, under `name[]` with `multiple`. Changing the selection dispatches the `input` and `change` events of a native form field, so a Live Component gets the new selection.
+
 ## Composition
 
 ### Simple

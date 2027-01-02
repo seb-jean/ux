@@ -1,7 +1,7 @@
 {%- props
     ## string Unique identifier used to generate the internal Combobox IDs.
     id,
-    ## string|null If set, renders the hidden inputs carrying the selection on form submission.
+    ## string|null If set, renders the hidden field carrying the selection on form submission.
     name = null,
     ## string|array<string>|null The initially selected value, or values when `multiple` is enabled.
     value = null,
@@ -31,8 +31,8 @@
     data-combobox-multiple-value="{{ multiple ? 'true' : 'false' }}"
     data-combobox-auto-highlight-value="{{ autoHighlight ? 'true' : 'false' }}"
     data-combobox-required-value="{{ required ? 'true' : 'false' }}"
-    data-combobox-name-value="{{ name }}"
     data-combobox-value-value="{{ _value|json_encode }}"
+    data-combobox-server-value="{{ _value|json_encode }}"
     {{ attributes.defaults({
         class: 'group/combobox relative w-full'|tailwind_classes,
         'data-controller': 'combobox',
@@ -46,9 +46,11 @@
     {%- block content %}{% endblock -%}
     {%- if null != name -%}
         {%- if multiple -%}
-            {%- for selected in _value -%}
-                <input type="hidden" name="{{ name ~ '[]' }}" value="{{ selected }}" data-combobox-hidden-input>
-            {%- endfor -%}
+            <select name="{{ name ~ '[]' }}" multiple hidden data-combobox-hidden-input>
+                {%- for selected in _value -%}
+                    <option value="{{ selected }}" selected></option>
+                {%- endfor -%}
+            </select>
         {%- else -%}
             <input type="hidden" name="{{ name }}" value="{{ _value|first|default('') }}" data-combobox-hidden-input>
         {%- endif -%}
