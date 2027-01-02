@@ -59,7 +59,8 @@ Multiple Files
         'max_files' => 5,
     ]);
 
-The submitted value is ``list<UploadedFile>``.
+The submitted value is ``list<UploadedFile>``, in the order of the items on the page.
+See :ref:`Sorting the Files <ux-upload-sorting>` to let users change it.
 
 Reading File Metadata
 ---------------------

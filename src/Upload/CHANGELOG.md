@@ -3,6 +3,7 @@
 ## 3.10.0
 
 - Add the `policy_ttl` option to set how long the upload policy of a rendered field stays valid
+- Submit the files of a `multiple` field in the order of their items on the page, so that a script can let users sort them
 
 ## 3.9.1
 
