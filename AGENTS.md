@@ -89,6 +89,9 @@ pnpm run lint:fix
 pnpm run fmt
 pnpm run fmt:check
 
+# Browser support of the shipped JS/TS/CSS
+pnpm run lint:baseline
+
 # PHP code style (PHP-CS-Fixer, @Symfony ruleset)
 php vendor/bin/php-cs-fixer fix
 
@@ -129,6 +132,14 @@ php vendor/bin/twig-cs-fixer lint
 - **Stimulus controllers**: extend `Controller` from `@hotwired/stimulus`, `static values = {}` pattern, `declare readonly` for value props
 - **Tests**: Vitest + `@testing-library/dom` + `@testing-library/jest-dom`. Playwright for browser.
 
+## Browser Support
+
+The Baseline target of this project is **Baseline Widely available**. Features that reached it need no fallback.
+
+- **Newer features**: progressive enhancement only. Detect the feature, and keep a fallback that works without it.
+- **Check**: `pnpm run lint:baseline` reads the JS, TS and CSS files, sources and `dist/`. It does not read Twig templates: check the HTML attributes and Tailwind classes they use by hand.
+- **Exceptions**: declared in the package's `assets/package.json`. `config.baseline` sets another target (Inspector: Baseline 2024). `config.baselineIgnoreFeatures` allows one feature, also needed when the code detects it first, because the check does not see that.
+
 ## Repository Structure
 
 ```
@@ -168,7 +179,7 @@ apps/
 ## Before committing
 
 1. Write tests for new features/bug fixes; all tests pass locally, when applicable (pure JS change → skip PHP tests).
-2. Run `oxfmt` + `oxlint` (non-PHP code style/lint clean),
+2. Run `oxfmt` + `oxlint` (non-PHP code style/lint clean), and `pnpm run lint:baseline` when JS, TS or CSS changed,
 3. Run `php-cs-fixer` (PHP code style clean),
 4. Run `twig-cs-fixer` (Twig formatted),
 5. Run all tests for affected package(s) (PHPUnit, Vitest, Playwright):
