@@ -8,5 +8,6 @@ export default class export_default extends Controller {
   connect(): void;
   disconnect(): void;
   viewValueChanged(): void;
+  private onBeforeMorphAttribute;
   private dispatchEvent;
 }

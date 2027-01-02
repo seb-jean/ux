@@ -53,11 +53,13 @@ export default class extends Controller {
             throw new Error('Could not getContext() from Element');
         }
         this.chart = new Chart(canvasContext, payload);
+        this.element.addEventListener('turbo:before-morph-attribute', this.onBeforeMorphAttribute);
 
         this.dispatchEvent('connect', { chart: this.chart });
     }
 
     disconnect() {
+        this.element.removeEventListener('turbo:before-morph-attribute', this.onBeforeMorphAttribute);
         this.dispatchEvent('disconnect', { chart: this.chart });
 
         if (this.chart) {
@@ -94,6 +96,14 @@ export default class extends Controller {
             }
         }
     }
+
+    // The server does not render the size set by Chart.js: a morph of Turbo would remove it, and this clears the canvas
+    private onBeforeMorphAttribute = (event: Event): void => {
+        const { attributeName } = (event as CustomEvent<{ attributeName: string }>).detail;
+        if (['width', 'height', 'style'].includes(attributeName)) {
+            event.preventDefault();
+        }
+    };
 
     private dispatchEvent(name: string, payload: any) {
         this.dispatch(name, { detail: payload, prefix: 'chartjs' });
