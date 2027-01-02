@@ -50,15 +50,16 @@ Request Limits
 --------------
 
 The direct transport submits a multipart POST for files up to ``chunk_size``.
-Set ``upload_max_filesize`` to at least that file size and ``post_max_size``
-higher to leave room for multipart overhead. Alternatively, lower ``chunk_size``
-so the direct request fits the configured PHP limits.
+``UploadType`` lowers this threshold to what ``upload_max_filesize`` and
+``post_max_size`` accept in one request, and the browser sends the larger files
+in chunks, which these settings do not limit. Raise them to send files up to
+``chunk_size`` in a single request. With a custom frontend, apply the same limit
+to ``directUploadThreshold``: PHP rejects a larger multipart file, or discards
+the POST body, without a 413 response.
 
 Proxy limits apply to direct requests and each chunk. The browser switches a
-direct request to chunks only after HTTP 413. PHP may instead reject the
-multipart file or discard the POST body; this is not a guaranteed 413 response
-and does not trigger that fallback. Inspect the response and server limits
-rather than retrying the same request.
+direct request to chunks only after HTTP 413. Inspect the response and server
+limits rather than retrying the same request.
 
 Multiple Nodes
 --------------

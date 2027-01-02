@@ -86,8 +86,9 @@ Each named uploader inherits global values. It may override ``max_size``,
 Form options may narrow a named uploader's ``max_size`` or ``allowed_types``,
 never weaken them.
 
-The effective named-uploader ``chunk_size`` is sent to the Stimulus controller.
-Files no larger than that value use ``POST <upload-prefix>``; larger files use
+The effective named-uploader ``chunk_size`` is sent to the Stimulus controller,
+lowered to the size that PHP accepts in one request. Files no larger than that
+value use ``POST <upload-prefix>``; larger files use
 ``POST <upload-prefix>/init`` and the signed chunk routes. There is no separate
 direct-upload switch. Configure the upload prefix in
 ``config/routes/ux_upload.yaml``; the installation example uses ``/_ux/upload``.

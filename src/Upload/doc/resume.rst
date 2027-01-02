@@ -2,8 +2,9 @@ Retry and Resume
 ================
 
 UX Upload chooses the transport from the original file size. Files at or below
-``chunk_size`` use one direct request. Larger files use chunks so transient
-failures do not restart the complete file.
+``chunk_size`` use one direct request, unless PHP limits requests to a smaller
+size. Larger files use chunks so transient failures do not restart the complete
+file.
 
 ================================================  ==========================================================================  =================================
 Situation                                         Bundle behavior                                                             Action
