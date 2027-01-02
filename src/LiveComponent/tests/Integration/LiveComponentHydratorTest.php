@@ -984,6 +984,42 @@ final class LiveComponentHydratorTest extends KernelTestCase
             ;
         }];
 
+        yield 'DateTime: an empty string sets a nullable date to null' => [static function () {
+            return HydrationTest::create(new class {
+                #[LiveProp(writable: true, format: 'Y-m-d')]
+                public ?\DateTimeImmutable $publishedAt = null;
+
+                public function __construct()
+                {
+                    $this->publishedAt = new \DateTimeImmutable('2023-03-05');
+                }
+            })
+                ->mountWith([])
+                ->userUpdatesProps(['publishedAt' => ''])
+                ->assertObjectAfterHydration(static function (object $object) {
+                    self::assertNull($object->publishedAt);
+                })
+            ;
+        }];
+
+        yield 'Uid: an empty string sets a nullable UID to null' => [static function () {
+            return HydrationTest::create(new class {
+                #[LiveProp(writable: true)]
+                public ?Uuid $uuid = null;
+
+                public function __construct()
+                {
+                    $this->uuid = new UuidV4('ffe3a7b9-5b8c-4f3a-9d6e-0c1b2a3d4e5f');
+                }
+            })
+                ->mountWith([])
+                ->userUpdatesProps(['uuid' => ''])
+                ->assertObjectAfterHydration(static function (object $object) {
+                    self::assertNull($object->uuid);
+                })
+            ;
+        }];
+
         yield 'Enum: nullable enum with invalid value sets to null' => [static function () {
             return HydrationTest::create(new class {
                 #[LiveProp(writable: true)]
