@@ -36,7 +36,9 @@ Persistent Resume
 
 IndexedDB stores only a signed resume token, expiration and file fingerprint.
 The fingerprint includes uploader, policy, endpoint, integrity algorithm,
-filename, size, modification time and samples from the file.
+filename, size, modification time and samples from the file. Without Web Crypto,
+such as on a page served over plain HTTP, the browser does not store it and the
+upload starts again.
 
 .. code-block:: text
 

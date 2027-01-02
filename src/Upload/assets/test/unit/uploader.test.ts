@@ -588,6 +588,62 @@ describe('Uploader', () => {
         });
     });
 
+    describe('without Web Crypto', () => {
+        beforeEach(() => {
+            vi.stubGlobal('crypto', {});
+        });
+
+        it('sends a direct upload without digests', async () => {
+            const customFetch = vi.fn().mockResolvedValue(
+                okJson({
+                    success: true,
+                    uploadId: 'direct-1',
+                    token: 'token-1',
+                    meta: { filename: 'photo.jpg', mimeType: 'image/jpeg', size: 4 },
+                })
+            );
+            const instance = new Uploader({
+                initUrl: '/upload/init',
+                directUrl: '/upload',
+                directUploadThreshold: 4,
+                fetch: customFetch,
+            });
+
+            const result = await instance.upload(createMockFile('photo.jpg', 4, 'image/jpeg'));
+
+            expect(result.token).toBe('token-1');
+            const body = customFetch.mock.calls[0][1]?.body as FormData;
+            expect(body.get('fileSize')).toBe('4');
+            expect(body.has('digest')).toBe(false);
+            expect(body.has('hash')).toBe(false);
+        });
+
+        it('sends chunks without digests, and keeps nothing to resume the upload', async () => {
+            vi.stubGlobal('indexedDB', { open: vi.fn() });
+            const customFetch = queueResponses(
+                vi.fn(),
+                chunkedResponses(
+                    { ...initResponse('upload-123', { totalChunks: 2 }), resumeToken: 'resume-token' },
+                    {
+                        success: true,
+                        token: 'token-1',
+                        meta: { filename: 'photo.jpg', mimeType: 'image/jpeg', size: 8 },
+                    }
+                )
+            );
+            const instance = new Uploader({ initUrl: '/upload/init', fetch: customFetch });
+
+            const result = await instance.upload(createMockFile('photo.jpg', 8, 'image/jpeg'));
+
+            expect(result.token).toBe('token-1');
+            expect(chunkIndices(customFetch)).toEqual(['0', '1']);
+            for (const [, options] of putCalls(customFetch)) {
+                expect(options?.headers).not.toHaveProperty('X-Chunk-Digest');
+            }
+            expect(indexedDB.open).not.toHaveBeenCalled();
+        });
+    });
+
     describe('checkResume', () => {
         it('sends only the chunks the server does not have yet', async () => {
             const file = createMockFile('test.txt', 10 * 1024 * 1024);

@@ -151,11 +151,11 @@ var Uploader = class {
 				if (!(error instanceof DirectUploadFallbackError)) throw error;
 			}
 			const fingerprint = await this.fingerprint(file);
-			const initResponse = await this.resumeUpload(fingerprint) ?? await this.initializeUpload(file, signal, hash);
+			const initResponse = (fingerprint ? await this.resumeUpload(fingerprint) : null) ?? await this.initializeUpload(file, signal, hash);
 			this.throwIfAborted(signal);
 			const { uploadId, uploadUrl, config } = initResponse;
 			config.compression = config.compression && this.compressionEnabled;
-			if (initResponse.resumeToken) await this.resumeStore.put({
+			if (fingerprint && initResponse.resumeToken) await this.resumeStore.put({
 				fingerprint,
 				token: initResponse.resumeToken,
 				expiresAt: Date.now() + 864e5
@@ -163,7 +163,7 @@ var Uploader = class {
 			this.events.onInit?.(uploadId, file, true);
 			this.abortControllers.set(uploadId, abortController);
 			this.uploadUrls.set(uploadId, uploadUrl);
-			this.uploadFingerprints.set(uploadId, fingerprint);
+			if (fingerprint) this.uploadFingerprints.set(uploadId, fingerprint);
 			this.speedSamples.set(uploadId, []);
 			this.uploadFileSizes.set(uploadId, file.size);
 			try {
@@ -172,14 +172,14 @@ var Uploader = class {
 				for (let i = 0; i < config.totalChunks; i++) if (!existingChunks.includes(i)) chunksToUpload.push(i);
 				await this.uploadChunks(file, uploadId, uploadUrl, chunksToUpload, config, signal, existingChunks.length);
 				const result = await this.completeUpload(uploadUrl, uploadId, signal);
-				await this.resumeStore.delete(fingerprint);
+				if (fingerprint) await this.resumeStore.delete(fingerprint);
 				this.events.onComplete?.(uploadId, result);
 				return result;
 			} catch (error) {
 				if (isAbortError(error)) {
 					const reason = this.abortReasons.get(uploadId);
 					if (reason === "cancel") {
-						await this.resumeStore.delete(fingerprint);
+						if (fingerprint) await this.resumeStore.delete(fingerprint);
 						throw new UploadCancelledError();
 					}
 					if (reason === "suspend") throw new UploadSuspendedError();
@@ -294,7 +294,7 @@ var Uploader = class {
 		const directUrl = this.directUrl;
 		if (!directUrl) throw new DirectUploadFallbackError();
 		const originalData = new Uint8Array(await file.arrayBuffer());
-		const digest = await this.digestBuffer(originalData, "SHA-256");
+		const digest = this.isWebCryptoSupported() ? await this.digestBuffer(originalData, "SHA-256") : void 0;
 		let transmittedData = originalData;
 		let compressed = false;
 		if (this.compressionEnabled && this.isCompressionSupported() && !this.isAlreadyCompressed(file.type)) try {
@@ -308,7 +308,7 @@ var Uploader = class {
 		body.append("filename", file.name);
 		body.append("fileSize", file.size.toString());
 		body.append("mimeType", file.type || "application/octet-stream");
-		body.append("digest", digest);
+		if (digest) body.append("digest", digest);
 		if (compressed) body.append("contentEncoding", "gzip");
 		if (this.uploaderName !== "default") body.append("uploader", this.uploaderName);
 		if (hash) {
@@ -421,6 +421,7 @@ var Uploader = class {
 		return null;
 	}
 	async fingerprint(file) {
+		if (!this.isWebCryptoSupported()) return null;
 		const sampleSize = Math.min(65536, file.size);
 		const first = new Uint8Array(await file.slice(0, sampleSize).arrayBuffer());
 		const last = new Uint8Array(await file.slice(Math.max(0, file.size - sampleSize)).arrayBuffer());
@@ -463,12 +464,11 @@ var Uploader = class {
 		const start = chunkIndex * chunkSize;
 		const end = Math.min(start + chunkSize, file.size);
 		let data = await file.slice(start, end).arrayBuffer();
-		const chunkDigest = await this.digestBuffer(data, "SHA-256");
 		const headers = {
 			"Content-Type": "application/octet-stream",
-			"X-Chunk-Index": chunkIndex.toString(),
-			"X-Chunk-Digest": chunkDigest
+			"X-Chunk-Index": chunkIndex.toString()
 		};
+		if (this.isWebCryptoSupported()) headers["X-Chunk-Digest"] = await this.digestBuffer(data, "SHA-256");
 		if (compression && this.isCompressionSupported() && !this.isAlreadyCompressed(file.type)) try {
 			data = await this.compress(new Uint8Array(data));
 			headers["Content-Encoding"] = "gzip";
@@ -541,6 +541,9 @@ var Uploader = class {
 	isCompressionSupported() {
 		return typeof CompressionStream !== "undefined";
 	}
+	isWebCryptoSupported() {
+		return typeof crypto !== "undefined" && !!crypto.subtle;
+	}
 	isAlreadyCompressed(mimeType) {
 		return [
 			"image/jpeg",
@@ -597,7 +600,7 @@ var Uploader = class {
 	}
 	async computeFileHash(file) {
 		if (file.size > MAX_BROWSER_FILE_HASH_SIZE) return;
-		if (typeof crypto === "undefined" || !crypto.subtle) return;
+		if (!this.isWebCryptoSupported()) return;
 		try {
 			const buffer = await file.arrayBuffer();
 			const hashBuffer = await crypto.subtle.digest(WEB_CRYPTO_ALGORITHMS[this.integrityAlgorithm], buffer);
