@@ -48,7 +48,7 @@ Displays a list of options for the user to pick from—triggered by a button.
 </twig:Select>
 ```
 
-Set `name` to submit the selected value with a form, `required` to block the submission while nothing is selected, and `value` to preselect an option. The `id` is set on the trigger, so a `<label for>` can point at it. Selecting an option dispatches a `select:change` event carrying the new `value` and `label`.
+Set `name` to submit the selected value with a form, `required` to block the submission while nothing is selected, and `value` to preselect an option. The `id` is set on the trigger, so a `<label for>` can point at it. Selecting an option dispatches the `input` and `change` events of a native `<select>`, so a Live Component gets the new value, and a `select:change` event carrying the new `value` and `label`.
 
 ## Examples
 

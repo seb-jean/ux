@@ -17,6 +17,7 @@
 - [Shadcn] Fix `Sidebar` failing to initialize when its persistence cookie contains a malformed percent-encoded value
 - [Shadcn] Fix `questionnaire` moving to the next question, or submitting the form, on the `Enter` that confirms an IME conversion
 - [Shadcn] Fix `combobox` selecting the highlighted item on the `Enter` that confirms an IME conversion, and closing on the `Escape` that cancels it
+- [Shadcn] Fix `select` sending its value neither to a Live Component nor to the `change` listeners of its form, and showing its placeholder after a morph
 
 ## 3.9.1
 
