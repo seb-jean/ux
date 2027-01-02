@@ -671,10 +671,25 @@ export default class extends Controller {
         if (!areOptionsEquivalent || requireReset) {
             this.originalOptions = newOptions;
             this.resetTomSelect();
+        } else {
+            this.relinkOptions();
         }
 
         if (changeDisabledState) {
             this.changeTomSelectDisabledState(this.formElement.disabled);
+        }
+    }
+
+    /**
+     * TomSelect keeps a reference to each <option>. A new render can replace them
+     * with equivalent ones: without this, TomSelect adds the old ones to the select.
+     */
+    private relinkOptions(): void {
+        for (const element of this.selectElement?.options ?? []) {
+            const option = this.tomSelect?.options[element.value];
+            if (option) {
+                option.$option = element;
+            }
         }
     }
 

@@ -59,6 +59,7 @@ export default class export_default extends Controller {
   private startMutationObserver;
   private stopMutationObserver;
   private onMutations;
+  private relinkOptions;
   private createOptionsDataStructure;
   private areOptionsEquivalent;
 }
