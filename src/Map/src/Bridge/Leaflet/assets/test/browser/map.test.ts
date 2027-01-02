@@ -263,3 +263,53 @@ test('Can move a map in the DOM', async ({ page }) => {
     await expect(map.locator('.leaflet-control-container')).toHaveCount(1);
     expect(errors).toEqual([]);
 });
+
+test('Keeps the map when Turbo morphs the page', async ({ page }) => {
+    await countMapConnections(page);
+    await page.goto('/ux-map/with-markers-and-info-windows?renderer=leaflet');
+    await expectMapToBeVisible(page);
+    const map = page.getByTestId('map');
+    const markers = map.locator('.leaflet-marker-icon');
+    await markers.nth(1).click();
+    await expectOneInfoWindowToBeOpenedAndContainText(page, 'Famous for its gastronomy');
+
+    await page.evaluate(
+        () =>
+            new Promise((resolve) => {
+                document.addEventListener('turbo:morph', resolve, { once: true });
+                document.body.insertAdjacentHTML(
+                    'beforeend',
+                    '<turbo-stream action="refresh" method="morph"></turbo-stream>'
+                );
+            })
+    );
+
+    await expectMapToBeVisible(page);
+    await expect(map).toHaveClass(/leaflet-container/);
+    await expect(markers).toHaveCount(2);
+    await expectOneInfoWindowToBeOpenedAndContainText(page, 'Famous for its gastronomy');
+    await expectMapConnections(page, 1);
+});
+
+test('Applies the new markers when a Turbo Stream morphs the map', async ({ page }) => {
+    await page.goto('/ux-map/with-markers-and-fit-bounds-to-markers?renderer=leaflet');
+    await expectMapToBeVisible(page);
+    const map = page.getByTestId('map');
+    const markers = map.locator('.leaflet-marker-icon');
+    await expect(markers).toHaveCount(2);
+
+    await map.evaluate(async () => {
+        const html = await (await fetch(location.href)).text();
+        const newMap = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-testid="map"]');
+        const attribute = newMap.getAttributeNames().find((name) => name.endsWith('-map-markers-value'));
+        newMap.setAttribute(attribute, JSON.stringify(JSON.parse(newMap.getAttribute(attribute)).slice(1)));
+        document.body.insertAdjacentHTML(
+            'beforeend',
+            `<turbo-stream action="replace" method="morph" targets="[data-testid=map]"><template>${newMap.outerHTML}</template></turbo-stream>`
+        );
+    });
+
+    await expect(markers).toHaveCount(1);
+    await expect(markers).toHaveAttribute('title', 'Lyon');
+    await expectMapToBeVisible(page);
+});

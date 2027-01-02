@@ -83,9 +83,13 @@ var abstract_map_controller_default = class extends Controller {
 			infoWindows: this.infoWindows,
 			extra
 		});
+		this.element.addEventListener("turbo:before-morph-element", this.onBeforeMorphElement);
+		this.element.addEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute);
 		this.isConnected = true;
 	}
 	disconnect() {
+		this.element.removeEventListener("turbo:before-morph-element", this.onBeforeMorphElement);
+		this.element.removeEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute);
 		this.isConnected = false;
 		this.markers.clear();
 		this.polygons.clear();
@@ -152,6 +156,17 @@ var abstract_map_controller_default = class extends Controller {
 		}
 		this.onDrawChanged(this.rectangles, value ?? this.rectanglesValue, this.createRectangle, this.doRemoveRectangle);
 	}
+	onBeforeMorphElement = (event) => {
+		if (event.target.parentElement === this.element) event.preventDefault();
+	};
+	onBeforeMorphAttribute = (event) => {
+		const { attributeName } = event.detail;
+		if (event.target === this.element && [
+			"class",
+			"style",
+			"tabindex"
+		].includes(attributeName)) event.preventDefault();
+	};
 	resolveMarkerIcons(definitions) {
 		if (!this.hasIconsValue) return;
 		const icons = this.iconsValue;
