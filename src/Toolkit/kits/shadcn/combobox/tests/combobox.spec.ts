@@ -107,6 +107,18 @@ describeRecipe('shadcn/combobox', () => {
         },
     });
 
+    test('ignores the case and the accents when filtering', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/combobox/groups');
+        const input = page.getByRole('combobox');
+        await input.click();
+
+        for (const query of ['SAO', 'são p']) {
+            await input.fill(query);
+
+            await expect(page.getByRole('option')).toHaveText(['(GMT-3) São Paulo']);
+        }
+    });
+
     testState('shows the empty message when nothing matches', {
         example: 'default',
         state: 'empty',
