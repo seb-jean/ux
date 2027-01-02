@@ -70,6 +70,7 @@ export default class extends Controller {
     }
 
     connect() {
+        this.#removeCachedWidget();
         this.initializeFromElement();
         this.element.addEventListener('turbo:before-morph-element', this.onBeforeMorph);
     }
@@ -155,6 +156,21 @@ export default class extends Controller {
 
     urlValueChanged() {
         this.resetTomSelect();
+    }
+
+    /**
+     * Turbo can cache a copy of the page while TomSelect is running: this copy has a widget that no longer works.
+     */
+    #removeCachedWidget(): void {
+        if (!this.element.classList.contains('tomselected')) {
+            return;
+        }
+
+        document.getElementById(`${this.element.id}-ts-wrapper`)?.remove();
+        document.getElementById(`${this.element.id}-ts-dropdown-wrapper`)?.remove();
+        this.element.classList.remove('tomselected', 'ts-hidden-accessible');
+        // TomSelect gives the tabindex of the element to its text field
+        this.element.removeAttribute('tabindex');
     }
 
     #getCommonConfig(): Partial<TomSettings> {

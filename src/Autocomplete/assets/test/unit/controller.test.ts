@@ -1720,6 +1720,32 @@ describe('AutocompleteController', () => {
         expect(items.map((item) => item.getAttribute('data-value'))).toEqual(['1', '3']);
     });
 
+    it('replaces the widget of a page cached by Turbo while it was running', async () => {
+        await startAutocompleteTest(`
+            <label for="the-select">Dog</label>
+            <select
+                id="the-select"
+                data-testid="main-element"
+                data-controller="autocomplete"
+                data-autocomplete-tom-select-options-value='{"dropdownParent": "body"}'
+            >
+                <option value="">Select a dog</option>
+                <option value="1">dog1</option>
+                <option value="2" selected>dog2</option>
+            </select>
+        `);
+        const cachedHtml = document.body.innerHTML;
+
+        const { container, tomSelect } = await startAutocompleteTest(cachedHtml);
+
+        expect(document.querySelectorAll('.ts-wrapper')).toHaveLength(1);
+        expect(document.querySelectorAll('.ts-dropdown')).toHaveLength(1);
+        expect(tomSelect.control_input.tabIndex).toBe(0);
+        expect(container.querySelector('label')).toHaveAttribute('for', tomSelect.control_input.id);
+        expect(getByTestId(container, 'main-element')).toHaveValue('2');
+        expect(container.querySelector('.ts-control .item')).toHaveTextContent('dog2');
+    });
+
     it('does not trigger a reset when the style of "multiple" attribute changes', async () => {
         const { container } = await startAutocompleteTest(`
             <select multiple data-testid='main-element' data-controller='autocomplete'>

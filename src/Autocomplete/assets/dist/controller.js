@@ -26,6 +26,7 @@ var controller_default = class extends Controller {
 		});
 	}
 	connect() {
+		this.#removeCachedWidget();
 		this.initializeFromElement();
 		this.element.addEventListener("turbo:before-morph-element", this.onBeforeMorph);
 	}
@@ -72,6 +73,13 @@ var controller_default = class extends Controller {
 	}
 	urlValueChanged() {
 		this.resetTomSelect();
+	}
+	#removeCachedWidget() {
+		if (!this.element.classList.contains("tomselected")) return;
+		document.getElementById(`${this.element.id}-ts-wrapper`)?.remove();
+		document.getElementById(`${this.element.id}-ts-dropdown-wrapper`)?.remove();
+		this.element.classList.remove("tomselected", "ts-hidden-accessible");
+		this.element.removeAttribute("tabindex");
 	}
 	#getCommonConfig() {
 		const plugins = {};
