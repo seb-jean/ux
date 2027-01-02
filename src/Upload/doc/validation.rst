@@ -63,7 +63,8 @@ Integrity Verification
 Every part sent by the bundled browser uploader includes a SHA-256 digest of the
 original, uncompressed bytes. The backend verifies that digest before storing
 the part. A direct upload contains one part, so the same check covers its
-complete request body.
+complete request body. Browsers provide Web Crypto only to pages served over
+HTTPS or from ``localhost``: the parts sent from another page have no digest.
 
 For files up to 64 MiB, the browser also attempts to calculate an optional
 whole-file checksum with the uploader's configured SHA-256, SHA-384 or SHA-512

@@ -126,6 +126,7 @@ export declare class Uploader {
   private completeUpload;
   private request;
   private isCompressionSupported;
+  private isWebCryptoSupported;
   private isAlreadyCompressed;
   private compress;
   private recordSpeedSample;
