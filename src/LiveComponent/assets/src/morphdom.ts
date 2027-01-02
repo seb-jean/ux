@@ -252,6 +252,10 @@ export function executeMorphdom(
                 },
 
                 beforeAttributeUpdated(attributeName: string, element: Element, mutationType: 'update' | 'remove') {
+                    // only the parent gives a fingerprint: a component that renders itself keeps the one it has
+                    if (element === rootFromElement && attributeName === 'data-live-fingerprint-value') {
+                        return mutationType !== 'remove';
+                    }
                     if (attributeName !== 'value' || mutationType !== 'remove') {
                         return true;
                     }

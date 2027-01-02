@@ -51,6 +51,42 @@ describe('Component parent -> child initialization and rendering tests', () => {
         await waitFor(() => expect(test.element).toHaveAttribute('aria-busy', 'true'));
     });
 
+    it('sends the fingerprint of a child that rendered itself since the last render of its parent', async () => {
+        const childTemplate = (text: string, fingerprint?: string) => `
+            <div ${initComponent({ text }, { id: 'the-child-id', fingerprint })} data-testid="child-component">
+                ${text}
+            </div>
+        `;
+        const test = await createTest(
+            {},
+            (data: any) => `
+            <div ${initComponent(data)}>
+                ${childTemplate('Hello', 'child-fingerprint')}
+            </div>
+        `
+        );
+        const childComponent = getComponent(getByTestId(test.element, 'child-component'));
+        const childTest = createTestForExistingComponent(childComponent);
+
+        childTest.expectsAjaxCall().willReturn(() => childTemplate('Hello world'));
+        await childComponent.render();
+        expect(childComponent.element).toHaveTextContent('Hello world');
+
+        test.expectsAjaxCall()
+            .expectChildFingerprints({
+                'the-child-id': { fingerprint: 'child-fingerprint', tag: 'div' },
+            })
+            .willReturn(
+                (data: any) => `
+                <div ${initComponent(data)}>
+                    <div id="the-child-id" data-live-preserve></div>
+                </div>
+            `
+            );
+        await test.component.render();
+        expect(childComponent.element).toHaveTextContent('Hello world');
+    });
+
     it('does not send the fingerprint of a child inside a data-skip-morph element', async () => {
         const test = await createTest(
             { updated: false },
