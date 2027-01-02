@@ -5,6 +5,8 @@
 - Fix the Tom Select widget disappearing when Turbo 8 morphs the page (for example after an invalid form submission with `turbo_refresh_method('morph')`, or with a morph Turbo Stream or Turbo Frame): the widget is now rebuilt.
 - Escape the `loading_more_text`, `no_results_found_text`, `no_more_results_text` and `create_option_text` messages, like the other texts of the dropdown.
   **BC note:** HTML in these messages is now displayed as text. To keep HTML, replace the Tom Select `render` templates in an `autocomplete:pre-connect` listener.
+- Return the translated labels and the groups of the choices from the endpoint of an `AutocompleteChoiceType` field.
+  **BC note:** when the choices have groups, the `results` of the JSON response are now `{options, optgroups}`, like for the entity fields.
 
 ## 3.9.1
 
