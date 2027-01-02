@@ -18,6 +18,7 @@ use Symfony\UX\LiveComponent\Attribute\LiveArg;
 use Symfony\UX\LiveComponent\Attribute\LiveProp;
 use Symfony\UX\LiveComponent\Metadata\UrlMapping;
 use Symfony\UX\Pagination\Exception\InvalidArgumentException;
+use Symfony\UX\Pagination\Navigation\PaginationUrlGenerator;
 use Symfony\UX\Pagination\Pagination;
 use Symfony\UX\Pagination\PaginationBuilder;
 use Symfony\UX\TwigComponent\Attribute\PostMount;
@@ -86,7 +87,7 @@ trait ComponentWithPaginationTrait
             return;
         }
 
-        $request = $this->paginationRequestStack?->getCurrentRequest();
+        $request = new PaginationUrlGenerator(requestStack: $this->paginationRequestStack)->getPageRequest();
         $route = $request?->attributes->get('_route');
         if (!\is_string($route) || '' === $route || str_starts_with($route, 'ux_live_component')) {
             return;

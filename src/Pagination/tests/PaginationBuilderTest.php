@@ -628,6 +628,24 @@ final class PaginationBuilderTest extends TestCase
         self::assertSame(3, $result->getCurrentPage());
     }
 
+    public function testEmbeddedControllerReadsThePageOfTheMainRequest(): void
+    {
+        $requestStack = new \Symfony\Component\HttpFoundation\RequestStack();
+        $requestStack->push(new \Symfony\Component\HttpFoundation\Request(query: ['page' => '3']));
+        $requestStack->push(new \Symfony\Component\HttpFoundation\Request(attributes: ['_controller' => 'App\Controller\MemberController::latest']));
+
+        self::assertSame(3, $this->builderWithRequest(range(1, 100), $requestStack)->paginate()->getCurrentPage());
+    }
+
+    public function testPageGivenToAnEmbeddedControllerWinsOverTheMainRequest(): void
+    {
+        $requestStack = new \Symfony\Component\HttpFoundation\RequestStack();
+        $requestStack->push(new \Symfony\Component\HttpFoundation\Request(query: ['page' => '3']));
+        $requestStack->push(new \Symfony\Component\HttpFoundation\Request(attributes: ['_controller' => 'App\Controller\MemberController::latest', 'page' => 2]));
+
+        self::assertSame(2, $this->builderWithRequest(range(1, 100), $requestStack)->paginate()->getCurrentPage());
+    }
+
     public function testEmptyRequestDefaultsToFirstPage(): void
     {
         $requestStack = new \Symfony\Component\HttpFoundation\RequestStack();

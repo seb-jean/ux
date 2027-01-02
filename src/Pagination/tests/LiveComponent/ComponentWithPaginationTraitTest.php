@@ -222,6 +222,23 @@ final class ComponentWithPaginationTraitTest extends TestCase
         self::assertSame('/demo?page=3', $component->getPagination()->getNextUrl());
     }
 
+    public function testCapturesTheRouteOfThePageInAnEmbeddedController(): void
+    {
+        $stack = new RequestStack();
+        $pageRequest = Request::create('/demo');
+        $pageRequest->attributes->set('_route', 'demo_page');
+        $stack->push($pageRequest);
+        $subRequest = Request::create('/_fragment');
+        $subRequest->attributes->set('_controller', 'App\Controller\DemoController::list');
+        $stack->push($subRequest);
+
+        $component = $this->createRoutedComponent($stack, new UrlGenerator(new RouteCollection(), new RequestContext()));
+        $component->setPaginationRequestStack($stack);
+        $component->capturePaginationRoute();
+
+        self::assertSame('demo_page', $component->paginationRoute);
+    }
+
     public function testAnAlreadyCapturedRouteIsNeverOverwritten(): void
     {
         $stack = new RequestStack();

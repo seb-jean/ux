@@ -340,12 +340,15 @@ final class PaginationBuilder
 
     private function resolvePageFromRequest(): int
     {
+        $queryParam = $this->paginationUrlGenerator->getQueryParameterName();
         $request = $this->requestStack?->getCurrentRequest();
+        if (!$request?->attributes->has($queryParam) && !$request?->query->has($queryParam)) {
+            $request = $this->paginationUrlGenerator->getPageRequest();
+        }
         if (null === $request) {
             return 1;
         }
 
-        $queryParam = $this->paginationUrlGenerator->getQueryParameterName();
         $parameters = $request->attributes->has($queryParam)
             ? $request->attributes
             : $request->query;
