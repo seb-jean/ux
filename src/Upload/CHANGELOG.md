@@ -3,6 +3,7 @@
 ## 3.10.0
 
 - Add the `policy_ttl` option to set how long the upload policy of a rendered field stays valid
+- Add the `input` option to `UploadType` to keep the signed token of an upload in the form data, for example in a multi-step form
 
 ## 3.9.1
 
