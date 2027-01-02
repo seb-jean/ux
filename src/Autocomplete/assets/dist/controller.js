@@ -382,8 +382,14 @@ var controller_default = class extends Controller {
 		if (!this.areOptionsEquivalent(newOptions) || requireReset) {
 			this.originalOptions = newOptions;
 			this.resetTomSelect();
-		}
+		} else this.relinkOptions();
 		if (changeDisabledState) this.changeTomSelectDisabledState(this.formElement.disabled);
+	}
+	relinkOptions() {
+		for (const element of this.selectElement?.options ?? []) {
+			const option = this.tomSelect?.options[element.value];
+			if (option) option.$option = element;
+		}
 	}
 	createOptionsDataStructure(selectElement) {
 		return Array.from(selectElement.options).map((option) => {

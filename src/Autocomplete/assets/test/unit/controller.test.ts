@@ -1205,6 +1205,40 @@ describe('AutocompleteController', () => {
         expect(selectElement.value).toBe('2');
     });
 
+    it('does not duplicate the options of a multiple select after a new render', async () => {
+        const { container, tomSelect } = await startAutocompleteTest(`
+            <select data-testid="main-element" data-controller="autocomplete" multiple>
+                <option value="1">dog1</option>
+                <option value="2">dog2</option>
+                <option value="3">dog3</option>
+            </select>
+        `);
+
+        const selectElement = getByTestId(container, 'main-element') as HTMLSelectElement;
+        const wasReset = vi.fn();
+        container.addEventListener('autocomplete:before-reset', wasReset);
+
+        await userEvent.click(tomSelect.control_input);
+        tomSelect.addItem('1');
+        await shortDelay(10);
+
+        // what a Live Component does, as the element has "data-skip-morph"
+        selectElement.innerHTML = `
+            <option value="1" selected>dog1</option>
+            <option value="2">dog2</option>
+            <option value="3">dog3</option>
+        `;
+        await shortDelay(10);
+
+        tomSelect.addItem('2');
+        await shortDelay(10);
+
+        expect(Array.from(selectElement.options, (option) => option.value).sort()).toEqual(['1', '2', '3']);
+        expect(Array.from(selectElement.selectedOptions, (option) => option.value)).toEqual(['1', '2']);
+        expect(wasReset).not.toHaveBeenCalled();
+        expect(tomSelect.control_input).toHaveFocus();
+    });
+
     it('continues working also if optgroups rearrange', async () => {
         // optgroup changing seems to work out-of-the-box, without our MutationObserver
         // test added for safety
