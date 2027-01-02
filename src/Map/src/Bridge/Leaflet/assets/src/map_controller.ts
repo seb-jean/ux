@@ -274,7 +274,10 @@ export default class extends AbstractMapController<
     }): L.Popup {
         const { headerContent, content, opened, autoClose, bridgeOptions = {} } = definition;
 
-        element.bindPopup([headerContent, content].filter((x) => x).join('<br>'), { ...bridgeOptions });
+        element.bindPopup([headerContent, content].filter((x) => x).join('<br>'), {
+            ...(autoClose ? {} : { autoClose: false, closeOnClick: false }),
+            ...bridgeOptions,
+        });
 
         if (opened) {
             if (autoClose) {
