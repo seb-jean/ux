@@ -75,6 +75,33 @@ test('Can render markers and info windows', async ({ page }) => {
     await expectOneInfoWindowToBeOpenedAndContainText(page, 'Famous for its gastronomy');
 });
 
+test('Keeps an info window open when autoClose is off', async ({ page }) => {
+    await page.goto('/ux-map/with-markers-and-info-windows?renderer=leaflet');
+    await expectMapToBeVisible(page);
+    const map = page.getByTestId('map');
+    const markers = map.locator('.leaflet-marker-icon');
+    // A closed popup stays in the DOM while it fades out.
+    const openedPopups = map.locator('.leaflet-popup[style*="opacity: 1"]');
+
+    await map.evaluate((element) => {
+        const attribute = element.getAttributeNames().find((name) => name.endsWith('-map-markers-value'));
+        const definitions = JSON.parse(element.getAttribute(attribute)).map((definition) => ({
+            ...definition,
+            '@id': `${definition['@id']}-kept-open`,
+            infoWindow: { ...definition.infoWindow, opened: false, autoClose: false },
+        }));
+        element.setAttribute(attribute, JSON.stringify(definitions));
+    });
+    await expect(openedPopups).toHaveCount(0);
+
+    await markers.nth(0).click();
+    await markers.nth(1).click();
+    await expect(openedPopups).toHaveCount(2);
+
+    await map.click({ position: { x: 10, y: 200 } });
+    await expect(openedPopups).toHaveCount(2);
+});
+
 test('Can render markers with custom icons', async ({ page }) => {
     await page.goto('/ux-map/with-markers-and-custom-icons?renderer=leaflet');
     await expectMapToBeVisible(page);

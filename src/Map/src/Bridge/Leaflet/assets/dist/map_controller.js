@@ -334,7 +334,13 @@ var map_controller_default = class extends abstract_map_controller_default {
 	}
 	doCreateInfoWindow({ definition, element }) {
 		const { headerContent, content, opened, autoClose, bridgeOptions = {} } = definition;
-		element.bindPopup([headerContent, content].filter((x) => x).join("<br>"), { ...bridgeOptions });
+		element.bindPopup([headerContent, content].filter((x) => x).join("<br>"), {
+			...autoClose ? {} : {
+				autoClose: false,
+				closeOnClick: false
+			},
+			...bridgeOptions
+		});
 		if (opened) {
 			if (autoClose) this.closePopups();
 			setTimeout(() => element.openPopup(), 0);
