@@ -206,6 +206,7 @@ final class AutocompleteExtension extends Extension implements PrependExtensionI
             ->setArguments([
                 abstract_arg('form type string'),
                 new Reference('form.factory'),
+                new Reference('translator', ContainerInterface::NULL_ON_INVALID_REFERENCE),
             ]);
     }
 

@@ -72,6 +72,38 @@ class ChoiceFieldAutocompleterTest extends KernelTestCase
         ;
     }
 
+    public function testItTranslatesTheChoiceLabels(): void
+    {
+        $this->browser()
+            ->throwExceptions()
+            ->get('/test/autocomplete/product_kind_autocomplete_type')
+            ->assertSuccessful()
+            ->assertJsonMatches('results[*].text', ['Food & drinks', 'Toys'])
+            ->get('/test/autocomplete/product_kind_autocomplete_type?query=drinks')
+            ->assertSuccessful()
+            ->assertJsonMatches('results[*].value', ['food'])
+            ->get('/test/autocomplete/product_kind_autocomplete_type?query=foods')
+            ->assertSuccessful()
+            ->assertJsonMatches('length(results)', 0)
+        ;
+    }
+
+    public function testItReturnsTheGroupsOfTheChoices(): void
+    {
+        $this->browser()
+            ->throwExceptions()
+            ->get('/test/autocomplete/grouped_product_kind_autocomplete_type')
+            ->assertSuccessful()
+            ->assertJsonMatches('results.options[*].value', ['bread', 'cheese', 'ball'])
+            ->assertJsonMatches('results.options[*].group_by', [['foods'], ['foods'], ['toys']])
+            ->assertJsonMatches('results.optgroups', [['value' => 'foods', 'label' => 'Food & drinks'], ['value' => 'toys', 'label' => 'Toys']])
+            ->get('/test/autocomplete/grouped_product_kind_autocomplete_type?page=2')
+            ->assertSuccessful()
+            ->assertJsonMatches('results.options', [['value' => 'kite', 'text' => 'Kite', 'group_by' => ['toys']], ['value' => 'other', 'text' => 'Other']])
+            ->assertJsonMatches('results.optgroups', [['value' => 'toys', 'label' => 'Toys']])
+        ;
+    }
+
     public function testItPaginatesResults(): void
     {
         $this->browser()

@@ -17,6 +17,8 @@ use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Contracts\Service\ResetInterface;
+use Symfony\Contracts\Translation\TranslatableInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\UX\Autocomplete\AutocompleteResults;
 use Symfony\UX\Autocomplete\ExcludedValuesAwareAutocompleterInterface;
 use Symfony\UX\Autocomplete\OptionsAwareAutocompleterInterface;
@@ -37,6 +39,7 @@ final class WrappedChoiceTypeAutocompleter implements OptionsAwareAutocompleterI
     public function __construct(
         private string $formType,
         private FormFactoryInterface $formFactory,
+        private ?TranslatorInterface $translator = null,
     ) {
     }
 
@@ -45,7 +48,7 @@ final class WrappedChoiceTypeAutocompleter implements OptionsAwareAutocompleterI
         $form = $this->getForm();
         $view = $form->createView();
 
-        $choices = $this->getChoicesFromForm($form, $view);
+        [$choices, $optgroups] = $this->getChoicesFromForm($form, $view);
         $choices = $this->orderPreferredChoicesFirst($form, $view, $choices);
 
         if ($this->excludedValues) {
@@ -70,26 +73,38 @@ final class WrappedChoiceTypeAutocompleter implements OptionsAwareAutocompleterI
 
         $pagedChoices = \array_slice($choices, $offset, $maxResults);
         $hasNextPage = \count($choices) > ($offset + $maxResults);
+        $pagedGroups = array_flip(array_merge(...array_column($pagedChoices, 'group_by')));
 
-        return new AutocompleteResults($pagedChoices, $hasNextPage);
+        return new AutocompleteResults($pagedChoices, $hasNextPage, array_values(array_intersect_key($optgroups, $pagedGroups)));
     }
 
     /**
-     * @return list<array{text: string, value: mixed}>
+     * @return array{list<array{text: string, value: mixed, group_by?: list<string>}>, array<array{value: string, label: string}>}
      */
     private function getChoicesFromForm(FormInterface $form, FormView $view): array
     {
         $choiceList = $form->getConfig()->getAttribute('choice_list');
         if (null === $choiceList) {
-            return [];
+            return [[], []];
         }
 
-        // the views hold the labels computed with the "choice_label" option
-        $labels = [];
+        // the views hold the labels and the groups computed with the "choice_label" and "group_by" options
+        $labels = $groups = $optgroups = [];
+        $translationDomain = $view->vars['choice_translation_domain'];
         foreach ([$view->vars['choices'] ?? [], $view->vars['preferred_choices'] ?? []] as $choiceViews) {
             foreach ($choiceViews as $choiceView) {
-                foreach ($choiceView instanceof ChoiceGroupView ? $choiceView->choices : [$choiceView] as $choice) {
-                    $labels[$choice->value] ??= $choice->label;
+                if (!$choiceView instanceof ChoiceGroupView) {
+                    $labels[$choiceView->value] ??= $this->translateLabel($choiceView->label, $choiceView->labelTranslationParameters, $translationDomain);
+                    continue;
+                }
+
+                $groupLabel = $this->translateLabel($choiceView->label, [], $translationDomain);
+                // like for the entity fields, the value does not depend on the locale whenever possible
+                $group = $choiceView->label instanceof TranslatableInterface ? $groupLabel : (string) $choiceView->label;
+                $optgroups[$group] ??= ['value' => $group, 'label' => $groupLabel];
+                foreach ($choiceView->choices as $choice) {
+                    $labels[$choice->value] ??= $this->translateLabel($choice->label, $choice->labelTranslationParameters, $translationDomain);
+                    $groups[$choice->value][$group] = $group;
                 }
             }
         }
@@ -97,14 +112,29 @@ final class WrappedChoiceTypeAutocompleter implements OptionsAwareAutocompleterI
         $originalKeys = $choiceList->getOriginalKeys();
         $choices = [];
         foreach ($choiceList->getValues() as $value) {
-            $label = $labels[$value] ?? $originalKeys[$value] ?? $value;
             $choices[] = [
                 'value' => $value,
-                'text' => false === $label ? '' : (string) $label,
-            ];
+                'text' => (string) ($labels[$value] ?? $originalKeys[$value] ?? $value),
+            ] + (isset($groups[$value]) ? ['group_by' => array_values($groups[$value])] : []);
         }
 
-        return $choices;
+        return [$choices, $optgroups];
+    }
+
+    /**
+     * Returns the label as the form theme displays it.
+     */
+    private function translateLabel(string|TranslatableInterface|false $label, array $parameters, string|false|null $translationDomain): string
+    {
+        if (null === $this->translator || false === $translationDomain) {
+            return (string) $label;
+        }
+
+        if ($label instanceof TranslatableInterface) {
+            return $label->trans($this->translator);
+        }
+
+        return $this->translator->trans((string) $label, $parameters, $translationDomain);
     }
 
     private function getMaxResults(): ?int
