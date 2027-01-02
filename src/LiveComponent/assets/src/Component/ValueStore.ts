@@ -27,6 +27,11 @@ export default class {
      */
     private updatedPropsFromParent: { [key: string]: any } = {};
 
+    /**
+     * The props from the parent that were sent with the last request to the server.
+     */
+    private pendingPropsFromParent: { [key: string]: any } = {};
+
     constructor(props: any) {
         this.props = props;
     }
@@ -96,6 +101,7 @@ export default class {
     flushDirtyPropsToPending(): void {
         this.pendingProps = { ...this.dirtyProps };
         this.dirtyProps = {};
+        this.pendingPropsFromParent = this.updatedPropsFromParent;
     }
 
     /**
@@ -103,8 +109,12 @@ export default class {
      */
     reinitializeAllProps(props: any): void {
         this.props = props;
-        this.updatedPropsFromParent = {};
         this.pendingProps = {};
+
+        // the parent may have sent newer props since the request began
+        if (this.updatedPropsFromParent === this.pendingPropsFromParent) {
+            this.updatedPropsFromParent = {};
+        }
     }
 
     /**

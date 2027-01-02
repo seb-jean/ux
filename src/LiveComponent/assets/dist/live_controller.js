@@ -1573,6 +1573,7 @@ var ValueStore_default = class {
 	dirtyProps = {};
 	pendingProps = {};
 	updatedPropsFromParent = {};
+	pendingPropsFromParent = {};
 	constructor(props) {
 		this.props = props;
 	}
@@ -1604,11 +1605,12 @@ var ValueStore_default = class {
 	flushDirtyPropsToPending() {
 		this.pendingProps = { ...this.dirtyProps };
 		this.dirtyProps = {};
+		this.pendingPropsFromParent = this.updatedPropsFromParent;
 	}
 	reinitializeAllProps(props) {
 		this.props = props;
-		this.updatedPropsFromParent = {};
 		this.pendingProps = {};
+		if (this.updatedPropsFromParent === this.pendingPropsFromParent) this.updatedPropsFromParent = {};
 	}
 	pushPendingPropsBackToDirty() {
 		this.dirtyProps = {
