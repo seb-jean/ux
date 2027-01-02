@@ -62,6 +62,10 @@ final class UploadType extends AbstractType
         'ux_upload.file_too_large' => 'File too large (max %max_size%)',
         'ux_upload.file_type_not_allowed' => 'File type not allowed',
         'ux_upload.folder_not_allowed' => 'Folders cannot be uploaded. Open the folder and select its files.',
+        'ux_upload.file_empty' => 'The file is empty',
+        'ux_upload.too_many_uploads' => 'Too many uploads. Try again later.',
+        'ux_upload.page_expired' => 'This page has expired. Reload it and try again.',
+        'ux_upload.remove_failed' => 'The file could not be removed',
         'ux_upload.summary_all_complete' => '%count% files uploaded',
         'ux_upload.summary_uploading' => 'Uploading... %completed% of %total% complete',
         'ux_upload.summary_partial' => '%completed% of %total% uploaded, %failed% failed',
@@ -271,6 +275,10 @@ final class UploadType extends AbstractType
             'labelFileTooLarge' => $this->trans('ux_upload.file_too_large'),
             'labelFileTypeNotAllowed' => $this->trans('ux_upload.file_type_not_allowed'),
             'labelFolderNotAllowed' => $this->trans('ux_upload.folder_not_allowed'),
+            'labelFileEmpty' => $this->trans('ux_upload.file_empty'),
+            'labelTooManyUploads' => $this->trans('ux_upload.too_many_uploads'),
+            'labelPageExpired' => $this->trans('ux_upload.page_expired'),
+            'labelRemoveFailed' => $this->trans('ux_upload.remove_failed'),
             'labelSummaryAllComplete' => $this->trans('ux_upload.summary_all_complete'),
             'labelSummaryUploading' => $this->trans('ux_upload.summary_uploading'),
             'labelSummaryPartial' => $this->trans('ux_upload.summary_partial'),
@@ -441,15 +449,18 @@ final class UploadType extends AbstractType
         $maxFiles = $options['max_files'];
         $policy = new UploadPolicy($uploaderName, SizeParser::parse($maxSize), $allowedTypes, $maxFiles, time() + 60, $fieldName);
         $size = (int) $file->getSize();
+        if (0 === $size) {
+            throw $this->refusal('The submitted file is empty.', $this->trans('ux_upload.file_empty'));
+        }
         // The file is at hand: judge its content, not the type the client announced
         $mimeType = $file->getMimeType() ?? $file->getClientMimeType();
 
         try {
             if ($policy->maxSize > 0 && $size > $policy->maxSize) {
-                throw new ValidationException(\sprintf('File size exceeds form policy limit of %d bytes.', $policy->maxSize));
+                throw new ValidationException(\sprintf('File size exceeds form policy limit of %d bytes.', $policy->maxSize), 0, null, ValidationException::FILE_TOO_LARGE);
             }
             if (!$policy->allows($mimeType)) {
-                throw new ValidationException(\sprintf('MIME type "%s" is not allowed by the form policy.', $mimeType));
+                throw new ValidationException(\sprintf('MIME type "%s" is not allowed by the form policy.', $mimeType), 0, null, ValidationException::FILE_TYPE_NOT_ALLOWED);
             }
 
             $pending = $uploader->initializeUpload($file->getClientOriginalName(), $size, $mimeType, context: $context, policy: $policy);
@@ -470,7 +481,14 @@ final class UploadType extends AbstractType
                 throw $exception;
             }
         } catch (ValidationException $exception) {
-            throw $this->refusal($exception->getMessage(), $exception->getMessage(), $exception);
+            $message = match ($exception->reason) {
+                ValidationException::FILE_TOO_LARGE => $this->trans('ux_upload.file_too_large', ['%max_size%' => $this->formatBytes($policy->maxSize)]),
+                ValidationException::FILE_TYPE_NOT_ALLOWED => $this->trans('ux_upload.file_type_not_allowed'),
+                ValidationException::TOO_MANY_UPLOADS => $this->trans('ux_upload.too_many_uploads'),
+                default => $exception->getMessage(),
+            };
+
+            throw $this->refusal($exception->getMessage(), $message, $exception);
         } catch (ExceptionInterface $exception) {
             throw $this->refusal($exception->getMessage(), 'The file could not be uploaded.', $exception);
         }

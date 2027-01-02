@@ -589,12 +589,14 @@ test('validation: shows the server refusal of a file whose content is not the de
 
     const answer = await response;
     expect(answer.status()).toBe(400);
-    const serverMessage = 'MIME type "text/plain" is not allowed. Allowed types: "image/png, image/jpeg".';
-    expect(await answer.json()).toEqual({ error: serverMessage });
+    expect(await answer.json()).toEqual({
+        error: 'MIME type "text/plain" is not allowed. Allowed types: "image/png, image/jpeg".',
+        reason: 'file_type_not_allowed',
+    });
     const item = page.locator('.ux-upload__item');
     await expect(item).toHaveAttribute('data-status', 'error');
-    await expect(item.locator('[data-ux-upload-status]')).toHaveText(serverMessage);
-    await expect(page.locator('.ux-upload__sr-only')).toHaveText(`photo.png: upload failed - ${serverMessage}`);
+    await expect(item.locator('[data-ux-upload-status]')).toHaveText('File type not allowed');
+    await expect(page.locator('.ux-upload__sr-only')).toHaveText('photo.png: upload failed - File type not allowed');
     await expect(page.locator('.ux-upload input[type="hidden"]')).toHaveValue('');
     await expect(item.locator('[data-ux-upload-action="retry"]')).toBeVisible();
     await expect(item.locator('[data-ux-upload-action="cancel"]')).toBeHidden();
@@ -825,7 +827,7 @@ test.describe('without JavaScript', () => {
         await page.locator('#upload-submit').click();
 
         // The file is judged on its content, not on the image type the browser announced
-        await expect(page.locator('form')).toContainText('MIME type "text/plain" is not allowed by the form policy.');
+        await expect(page.locator('form')).toContainText('File type not allowed');
         await expect(page.locator('#upload-received')).toHaveCount(0);
     });
 

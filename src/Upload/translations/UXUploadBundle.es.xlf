@@ -50,6 +50,22 @@
                 <source>ux_upload.folder_not_allowed</source>
                 <target>No se pueden subir carpetas. Abra la carpeta y seleccione sus archivos.</target>
             </trans-unit>
+            <trans-unit id="file_empty">
+                <source>ux_upload.file_empty</source>
+                <target>El archivo está vacío</target>
+            </trans-unit>
+            <trans-unit id="too_many_uploads">
+                <source>ux_upload.too_many_uploads</source>
+                <target>Demasiadas subidas. Inténtelo de nuevo más tarde.</target>
+            </trans-unit>
+            <trans-unit id="page_expired">
+                <source>ux_upload.page_expired</source>
+                <target>Esta página ha caducado. Recárguela e inténtelo de nuevo.</target>
+            </trans-unit>
+            <trans-unit id="remove_failed">
+                <source>ux_upload.remove_failed</source>
+                <target>No se ha podido eliminar el archivo</target>
+            </trans-unit>
             <trans-unit id="summary_all_complete">
                 <source>ux_upload.summary_all_complete</source>
                 <target>%count% archivos subidos</target>

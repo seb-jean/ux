@@ -150,7 +150,8 @@ describe('UxUploadController: lifecycle', () => {
             const element = await mount({ resultValue: sidecar });
             vi.mocked(fetch).mockResolvedValueOnce({
                 ok: false,
-                json: () => Promise.resolve({ error: 'Upload could not be removed' }),
+                status: 500,
+                json: () => Promise.resolve({ error: 'Internal server error' }),
             } as Response);
 
             (element.querySelector('.ux-upload__remove') as HTMLButtonElement).click();
@@ -161,7 +162,7 @@ describe('UxUploadController: lifecycle', () => {
                 'tok-protected'
             );
             expect(element.querySelector('[data-ux-upload-target="error"]')?.textContent).toContain(
-                'Upload could not be removed'
+                'The file could not be removed'
             );
         });
 

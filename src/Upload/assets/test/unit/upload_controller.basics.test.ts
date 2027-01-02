@@ -92,6 +92,18 @@ describe('UxUploadController: basics', () => {
             expect(element.querySelectorAll('.ux-upload__item')).toHaveLength(0);
         });
 
+        it('rejects empty files', async () => {
+            const element = await mount();
+
+            triggerFileSelect(element, [new File([], 'empty.txt', { type: 'text/plain' })]);
+            await tick();
+
+            const errorEl = element.querySelector('[data-ux-upload-target="error"]') as HTMLElement;
+            expect(errorEl.textContent).toBe('The file is empty');
+            expect(element.querySelectorAll('.ux-upload__item')).toHaveLength(0);
+            expect(fetch).not.toHaveBeenCalled();
+        });
+
         it('rejects disallowed file types', async () => {
             const element = await mount({ allowedTypes: ['image/*', '.pdf'] });
 

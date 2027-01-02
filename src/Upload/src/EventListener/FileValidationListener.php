@@ -58,7 +58,7 @@ final class FileValidationListener
         $upload = $event->getUpload();
 
         if ($maxSize > 0 && $upload->getSize() > $maxSize) {
-            throw new ValidationException(\sprintf('File size %d bytes exceeds maximum allowed size of %d bytes.', $upload->getSize(), $maxSize));
+            throw new ValidationException(\sprintf('File size %d bytes exceeds maximum allowed size of %d bytes.', $upload->getSize(), $maxSize), 0, null, ValidationException::FILE_TOO_LARGE);
         }
 
         // Detect actual MIME type from file content (not client-declared)
@@ -130,7 +130,7 @@ final class FileValidationListener
             }
         }
 
-        throw new ValidationException(\sprintf('MIME type "%s" is not allowed. Allowed types: "%s".', $detectedMimeType, implode(', ', $allowedTypes)));
+        throw new ValidationException(\sprintf('MIME type "%s" is not allowed. Allowed types: "%s".', $detectedMimeType, implode(', ', $allowedTypes)), 0, null, ValidationException::FILE_TYPE_NOT_ALLOWED);
     }
 
     /**

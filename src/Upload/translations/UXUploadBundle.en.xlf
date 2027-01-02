@@ -50,6 +50,22 @@
                 <source>ux_upload.folder_not_allowed</source>
                 <target>Folders cannot be uploaded. Open the folder and select its files.</target>
             </trans-unit>
+            <trans-unit id="file_empty">
+                <source>ux_upload.file_empty</source>
+                <target>The file is empty</target>
+            </trans-unit>
+            <trans-unit id="too_many_uploads">
+                <source>ux_upload.too_many_uploads</source>
+                <target>Too many uploads. Try again later.</target>
+            </trans-unit>
+            <trans-unit id="page_expired">
+                <source>ux_upload.page_expired</source>
+                <target>This page has expired. Reload it and try again.</target>
+            </trans-unit>
+            <trans-unit id="remove_failed">
+                <source>ux_upload.remove_failed</source>
+                <target>The file could not be removed</target>
+            </trans-unit>
             <trans-unit id="summary_all_complete">
                 <source>ux_upload.summary_all_complete</source>
                 <target>%count% files uploaded</target>
