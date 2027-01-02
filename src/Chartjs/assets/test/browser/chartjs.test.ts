@@ -134,3 +134,33 @@ test('Can display a pie chart with options', async ({ page }) => {
     expect(chartData.responsive).toBe(true);
     expect(chartData.legendPosition).toBe('top');
 });
+
+test('Keeps the chart when Turbo morphs the page', async ({ page }) => {
+    await page.addInitScript(() => {
+        document.addEventListener('chartjs:pre-connect', (event: CustomEvent) => {
+            event.detail.options.animation = false;
+        });
+    });
+    await page.goto('/ux-chartjs/without-options');
+    await page.addStyleTag({ content: 'div:has(> #test-chart) { height: 400px; }' });
+    const countPaintedPixels = () =>
+        page.locator('#test-chart').evaluate((canvas: HTMLCanvasElement) => {
+            const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+
+            return data.filter((value, index) => index % 4 === 3 && value > 0).length;
+        });
+    await expect.poll(countPaintedPixels).toBeGreaterThan(0);
+
+    await page.evaluate(
+        () =>
+            new Promise((resolve) => {
+                document.addEventListener('turbo:morph', resolve, { once: true });
+                document.body.insertAdjacentHTML(
+                    'beforeend',
+                    '<turbo-stream action="refresh" method="morph"></turbo-stream>'
+                );
+            })
+    );
+
+    expect(await countPaintedPixels()).toBeGreaterThan(0);
+});

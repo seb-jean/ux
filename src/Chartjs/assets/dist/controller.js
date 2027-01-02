@@ -20,9 +20,11 @@ var controller_default = class extends Controller {
 		const canvasContext = this.element.getContext("2d");
 		if (!canvasContext) throw new Error("Could not getContext() from Element");
 		this.chart = new Chart(canvasContext, payload);
+		this.element.addEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute);
 		this.dispatchEvent("connect", { chart: this.chart });
 	}
 	disconnect() {
+		this.element.removeEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute);
 		this.dispatchEvent("disconnect", { chart: this.chart });
 		if (this.chart) {
 			this.chart.destroy();
@@ -50,6 +52,14 @@ var controller_default = class extends Controller {
 			}
 		}
 	}
+	onBeforeMorphAttribute = (event) => {
+		const { attributeName } = event.detail;
+		if ([
+			"width",
+			"height",
+			"style"
+		].includes(attributeName)) event.preventDefault();
+	};
 	dispatchEvent(name, payload) {
 		this.dispatch(name, {
 			detail: payload,
