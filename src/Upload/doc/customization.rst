@@ -59,6 +59,12 @@ preview grid after the first file. It disappears once ``max_files`` files are
 uploaded and returns when an item is removed. Twig owns this structure; the
 controller only updates upload state.
 
+To show the previews again when the form is rendered with errors, the browser
+keeps a thumbnail of each image in its ``CacheStorage``. A thumbnail is deleted
+when its item is removed. The others are deleted the next time a field with
+previews is displayed after the expiration of their token (see
+``form_token_ttl``).
+
 Optional Styles
 ---------------
 

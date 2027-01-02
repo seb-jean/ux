@@ -473,6 +473,25 @@ test('gallery: shows a decoded preview for an image and the file icon for other 
     await expect(notes.locator('.ux-upload__file-icon')).toBeVisible();
 });
 
+test('gallery: forgets the preview of an image that is removed', async ({ page }) => {
+    const previews = () =>
+        page.evaluate(async () =>
+            (await (await caches.open('ux-upload-previews')).keys()).map((request) => request.url)
+        );
+
+    await page.goto('/ux-upload/gallery');
+    await page.locator('.ux-upload__input').setInputFiles([
+        { name: 'kept.png', mimeType: 'image/png', buffer: png(4, 3) },
+        { name: 'removed.png', mimeType: 'image/png', buffer: png(3, 4) },
+    ]);
+    await expect.poll(async () => (await previews()).length).toBe(2);
+
+    await galleryItems(page).filter({ hasText: 'removed.png' }).locator('[data-ux-upload-action="remove"]').click();
+
+    await expect.poll(async () => (await previews()).length).toBe(1);
+    expect((await previews())[0]).toContain('kept.png');
+});
+
 test('gallery: moves the picker into the grid, hides it at max_files and brings it back on removal', async ({
     page,
 }) => {

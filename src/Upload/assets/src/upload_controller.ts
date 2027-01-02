@@ -258,6 +258,9 @@ export default class extends Controller<HTMLElement> {
             compression: this.compressionValue,
         });
         this.previewCache = new PreviewCache();
+        if (this.showPreviewValue) {
+            this.previewCache.prune();
+        }
         if (this.hasInputTarget && this.multipleValue) {
             this.inputTarget.multiple = true;
         }
@@ -527,6 +530,7 @@ export default class extends Controller<HTMLElement> {
                 this.addError(error instanceof Error ? error.message : 'Failed to remove upload');
                 return;
             }
+            this.previewCache.remove(token);
         }
         this.removeUpload(fileId);
     }

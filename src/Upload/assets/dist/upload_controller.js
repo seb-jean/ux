@@ -685,6 +685,22 @@ var PreviewCache = class PreviewCache {
 			return null;
 		}
 	}
+	async remove(token) {
+		if (!PreviewCache.isSupported()) return;
+		try {
+			await (await caches.open(this.cacheName)).delete(this.buildKey(token));
+		} catch {}
+	}
+	async prune() {
+		if (!PreviewCache.isSupported()) return;
+		try {
+			const cache = await caches.open(this.cacheName);
+			for (const request of await cache.keys()) {
+				const token = new URLSearchParams(decodeURIComponent(request.url.split("/").pop() ?? ""));
+				if (Number(token.get("x")) * 1e3 < Date.now()) await cache.delete(request);
+			}
+		} catch {}
+	}
 	static isSupported() {
 		return typeof caches !== "undefined" && typeof document !== "undefined" && typeof document.createElement === "function" && typeof HTMLCanvasElement !== "undefined";
 	}
@@ -1058,6 +1074,7 @@ var upload_controller_default = class extends Controller {
 			compression: this.compressionValue
 		});
 		this.previewCache = new PreviewCache();
+		if (this.showPreviewValue) this.previewCache.prune();
 		if (this.hasInputTarget && this.multipleValue) this.inputTarget.multiple = true;
 		this.hydrate();
 		this.syncRequired();
@@ -1201,11 +1218,14 @@ var upload_controller_default = class extends Controller {
 		const fileId = this.resolveFileId(event);
 		if (!fileId) return;
 		const token = this.uploads.get(fileId)?.result?.token;
-		if (token) try {
-			await this.uploader.remove(token);
-		} catch (error) {
-			this.addError(error instanceof Error ? error.message : "Failed to remove upload");
-			return;
+		if (token) {
+			try {
+				await this.uploader.remove(token);
+			} catch (error) {
+				this.addError(error instanceof Error ? error.message : "Failed to remove upload");
+				return;
+			}
+			this.previewCache.remove(token);
 		}
 		this.removeUpload(fileId);
 	}
