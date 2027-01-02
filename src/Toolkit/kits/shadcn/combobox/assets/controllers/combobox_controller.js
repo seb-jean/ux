@@ -16,8 +16,8 @@ let anchors = 0;
  * @value  multiple      Whether several values can be selected at once, displayed as chips.
  * @value  autoHighlight Whether the first matching item is highlighted while filtering.
  * @value  required      Whether a value must be selected before the form can be submitted.
- * @value  name          The name of the hidden inputs carrying the selection.
  * @value  value         The selected values.
+ * @value  server        The values selected by the server, which replace the selection when they change.
  * @target input         The text input filtering the list and reflecting the selection.
  * @target trigger       The element toggling the list and reflecting its expanded state.
  * @target clear         The element resetting the selection, hidden while nothing is selected.
@@ -61,19 +61,32 @@ export default class extends Controller {
         multiple: { type: Boolean, default: false },
         autoHighlight: { type: Boolean, default: false },
         required: { type: Boolean, default: false },
-        name: { type: String, default: '' },
         value: { type: Array, default: [] },
+        server: { type: Array, default: [] },
     };
 
     #anchor = `--combobox-${++anchors}`;
+    #connected = false;
+    #choices = [];
+    #filtering = false;
+    // The server does not know the labels: a morph by Turbo or by a Live Component shows the values instead.
+    #morphObserver = new MutationObserver(() => this.#reflectSelection());
 
     connect() {
         this.#identifyItems();
         this.#render();
         this.#reflectSelection();
+        this.#connected = true;
+        this.#morphObserver.observe(this.element, {
+            attributeFilter: ['value'],
+            characterData: true,
+            childList: true,
+            subtree: true,
+        });
     }
 
     disconnect() {
+        this.#morphObserver.disconnect();
         this.#reflectState(false);
     }
 
@@ -137,7 +150,7 @@ export default class extends Controller {
         event?.preventDefault();
         event?.stopPropagation();
 
-        this.valueValue = [];
+        this.#changeSelection([]);
         this.#resetQuery();
         this.#resetFilter();
         this.focusInput();
@@ -146,6 +159,7 @@ export default class extends Controller {
     filter() {
         const query = this.#query;
         let matched = 0;
+        this.#filtering = true;
 
         for (const item of this.itemTargets) {
             const matches = '' === query || this.#labelOf(item).toLowerCase().includes(query);
@@ -171,16 +185,18 @@ export default class extends Controller {
         const value = item.dataset.value;
 
         if (!this.multipleValue) {
-            this.valueValue = [value];
+            this.#changeSelection([value]);
             this.close();
             this.#restoreFocus();
 
             return;
         }
 
-        this.valueValue = this.valueValue.includes(value)
-            ? this.valueValue.filter((selected) => selected !== value)
-            : [...this.valueValue, value];
+        this.#changeSelection(
+            this.valueValue.includes(value)
+                ? this.valueValue.filter((selected) => selected !== value)
+                : [...this.valueValue, value]
+        );
 
         this.#resetQuery();
         this.#resetFilter();
@@ -205,7 +221,7 @@ export default class extends Controller {
             return;
         }
 
-        this.valueValue = this.valueValue.filter((value) => value !== chip.dataset.value);
+        this.#changeSelection(this.valueValue.filter((value) => value !== chip.dataset.value));
         this.focusInput();
     }
 
@@ -256,7 +272,7 @@ export default class extends Controller {
                 break;
             case 'Backspace':
                 if (this.multipleValue && '' === event.currentTarget.value && this.valueValue.length > 0) {
-                    this.valueValue = this.valueValue.slice(0, -1);
+                    this.#changeSelection(this.valueValue.slice(0, -1));
                 }
                 break;
         }
@@ -285,6 +301,17 @@ export default class extends Controller {
 
     valueValueChanged() {
         this.#reflectSelection();
+    }
+
+    serverValueChanged() {
+        // The server also renders the choices of the user, who may have made other ones in the meantime.
+        const choice = this.#choices.lastIndexOf(JSON.stringify(this.serverValue));
+        if (-1 !== choice) {
+            this.#choices.splice(0, choice + 1);
+        } else if (this.#connected) {
+            this.#choices = [];
+            this.valueValue = this.serverValue;
+        }
     }
 
     get #query() {
@@ -340,6 +367,8 @@ export default class extends Controller {
     }
 
     #resetFilter() {
+        this.#filtering = false;
+
         for (const item of this.itemTargets) {
             item.hidden = false;
         }
@@ -486,7 +515,7 @@ export default class extends Controller {
 
         if (this.multipleValue) {
             this.#reflectChips(values);
-        } else {
+        } else if (!this.#filtering) {
             this.#resetQuery();
         }
 
@@ -494,7 +523,8 @@ export default class extends Controller {
             input.required = this.requiredValue && empty;
         }
 
-        this.#reflectHiddenInputs(values);
+        this.#reflectHiddenInput(values);
+        this.#morphObserver.takeRecords();
     }
 
     #reflectChips(values) {
@@ -528,25 +558,28 @@ export default class extends Controller {
         this.chipsTarget.prepend(chips);
     }
 
-    #reflectHiddenInputs(values) {
-        for (const input of this.element.querySelectorAll('[data-combobox-hidden-input]')) {
-            input.remove();
+    #reflectHiddenInput(values) {
+        const input = this.element.querySelector('[data-combobox-hidden-input]');
+        if (input && this.multipleValue) {
+            input.replaceChildren(...values.map((value) => new Option('', value, true, true)));
+        } else if (input) {
+            input.value = values[0] ?? '';
         }
 
-        if ('' === this.nameValue) {
+        return input;
+    }
+
+    #changeSelection(values) {
+        if (values.length === this.valueValue.length && values.every((value) => this.valueValue.includes(value))) {
             return;
         }
 
-        const name = this.multipleValue ? `${this.nameValue}[]` : this.nameValue;
-        const submitted = this.multipleValue ? values : [values[0] ?? ''];
+        this.valueValue = values;
+        this.#choices.push(JSON.stringify(values));
 
-        for (const value of submitted) {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = name;
-            input.value = value;
-            input.setAttribute('data-combobox-hidden-input', '');
-            this.element.appendChild(input);
-        }
+        // Like a native field, so that a Live Component or a listener on the form sees the new selection.
+        const input = this.#reflectHiddenInput(values);
+        input?.dispatchEvent(new Event('input', { bubbles: true }));
+        input?.dispatchEvent(new Event('change', { bubbles: true }));
     }
 }
