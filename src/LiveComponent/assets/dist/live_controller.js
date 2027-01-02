@@ -1159,6 +1159,7 @@ function executeMorphdom(rootFromElement, rootToElement, modifiedFieldElements, 
 				return !fromEl.hasAttribute("data-live-ignore");
 			},
 			beforeAttributeUpdated(attributeName, element, mutationType) {
+				if (element === rootFromElement && attributeName === "data-live-fingerprint-value") return mutationType !== "remove";
 				if (attributeName !== "value" || mutationType !== "remove") return true;
 				if (["checkbox", "radio"].includes(element.type)) return true;
 				return !(modifiedFieldElements.includes(element) || element === document.activeElement && null !== getModelDirectiveFromElement(element, false));
