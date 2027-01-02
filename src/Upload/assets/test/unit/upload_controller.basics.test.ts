@@ -32,6 +32,20 @@ describe('UxUploadController: basics', () => {
             expect(new FormData(form).getAll('upload')).toEqual([result.value]);
         });
 
+        it('uploads the files chosen before the controller connects', async () => {
+            mockSuccessfulUpload('up-early', 'early.pdf', 4, 'application/pdf', 'tok-early');
+            const element = createFullControllerElement();
+            const input = element.querySelector('[data-ux-upload-target="input"]') as HTMLInputElement;
+            const files = [new File(['data'], 'early.pdf', { type: 'application/pdf' })];
+            Object.defineProperty(input, 'files', { value: files });
+
+            container.appendChild(element);
+            await waitForCompletedItems(element);
+
+            const result = element.querySelector('[data-ux-upload-target="result"]') as HTMLInputElement;
+            expect(JSON.parse(result.value).token).toBe('tok-early');
+        });
+
         it('prevents a form from being submitted twice', async () => {
             const form = document.createElement('form');
             const submit = document.createElement('button');

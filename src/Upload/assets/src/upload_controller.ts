@@ -267,6 +267,12 @@ export default class extends Controller<HTMLElement> {
         if (this.form) {
             connectFormSubmissionGuard(this.form);
         }
+
+        // The user may have chosen files while the JavaScript of the page was loading
+        if (this.hasInputTarget && this.inputTarget.files?.length) {
+            this.addFiles(Array.from(this.inputTarget.files));
+            this.inputTarget.value = '';
+        }
     }
 
     inputTargetConnected(input: HTMLInputElement): void {
