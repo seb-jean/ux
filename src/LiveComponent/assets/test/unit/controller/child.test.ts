@@ -515,6 +515,56 @@ describe('Component parent -> child initialization and rendering tests', () => {
         expect(childComponent.element).toHaveTextContent('Full Name: RYAN WEAVER');
     });
 
+    it('sends the props that the parent gave during a request of the child with the next one', async () => {
+        const childTemplate = (data: any) => `
+            <div ${initComponent(data, { id: 'the-child-id', fingerprint: 'Paris' })} data-testid="child-component">
+                Members in ${data.city}
+            </div>
+        `;
+
+        const childReturnedFromParentCall = (data: any) => `
+            <div
+                id="the-child-id"
+                data-live-fingerprint-value="${data.city}"
+                data-live-preserve
+                data-live-props-updated-from-parent-value="${dataToJsonAttribute(data)}"
+            ></div>
+        `;
+
+        const test = await createTest(
+            { city: 'Paris' },
+            (data: any) => `
+           <div ${initComponent(data)}>
+               City: ${data.city}
+               ${data.city === 'Paris' ? childTemplate(data) : childReturnedFromParentCall(data)}
+           </div>
+       `
+        );
+
+        const childComponent = getComponent(getByTestId(test.element, 'child-component'));
+        const childTest = createTestForExistingComponent(childComponent);
+
+        const changeCity = async (city: string) => {
+            test.expectsAjaxCall().serverWillChangeProps((data: any) => {
+                data.city = city;
+            });
+            await test.component.render();
+        };
+
+        childTest
+            .expectsAjaxCall()
+            .expectUpdatedPropsFromParent({ city: 'Lyon' })
+            .delayResponse(100)
+            .willReturn(childTemplate);
+        await changeCity('Lyon');
+        await waitFor(() => expect(childComponent.element).toHaveAttribute('aria-busy', 'true'));
+
+        childTest.expectsAjaxCall().expectUpdatedPropsFromParent({ city: 'Nice' }).willReturn(childTemplate);
+        await changeCity('Nice');
+
+        await waitFor(() => expect(childComponent.element).toHaveTextContent('Members in Nice'));
+    });
+
     it('replaces the child component when its server ID changes', async () => {
         const originalChildTemplate = (data: any) => `
             <span ${initComponent(data, { id: 'original-child-id' })} data-testid="child-component">

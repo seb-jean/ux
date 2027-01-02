@@ -71,6 +71,7 @@ declare class export_default {
   private dirtyProps;
   private pendingProps;
   private updatedPropsFromParent;
+  private pendingPropsFromParent;
   constructor(props: any);
   get(name: string): any;
   has(name: string): boolean;
