@@ -334,11 +334,11 @@ the consequent renders, the default ``query_builder`` will be used::
 
             $builder
                 ->add('food', FoodAutocompleteField::class, [
-                    'query_builder' => function (EntityRepository $er) {
+                    'query_builder' => function (EntityRepository $er) use ($currentFoodId) {
                         $qb = $er->createQueryBuilder('o');
 
                         return $qb->andWhere($qb->expr()->notIn('o.id', [$currentFoodId]));
-                    };
+                    },
                 ])
             ;
         }
@@ -363,7 +363,7 @@ extra option to the ``FoodAutocompleteField``::
                     'extra_options' => [
                         'excluded_foods' => [$currentFoodId],
                     ],
-                )
+                ])
             ;
         }
     }
