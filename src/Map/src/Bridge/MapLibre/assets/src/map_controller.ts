@@ -86,14 +86,8 @@ export default class extends AbstractMapController<
     disconnect(): void {
         this.map?.remove();
         this.styleLoaded = false;
-        this.isConnected = false;
 
-        this.markers.clear();
-        this.polygons.clear();
-        this.polylines.clear();
-        this.circles.clear();
-        this.rectangles.clear();
-        this.infoWindows.length = 0;
+        super.disconnect();
     }
 
     public centerValueChanged(): void {

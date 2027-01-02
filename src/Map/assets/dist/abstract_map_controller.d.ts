@@ -185,6 +185,8 @@ export default abstract class export_default<MapOptions, BridgeMapOptions, Bridg
     definition: Icon;
     element: BridgeMarker;
   }): void;
+  private onBeforeMorphElement;
+  private onBeforeMorphAttribute;
   private resolveMarkerIcons;
   private createDrawingFactory;
   private onDrawChanged;

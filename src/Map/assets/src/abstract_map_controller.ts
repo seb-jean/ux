@@ -333,10 +333,16 @@ export default abstract class<
             extra,
         });
 
+        this.element.addEventListener('turbo:before-morph-element', this.onBeforeMorphElement);
+        this.element.addEventListener('turbo:before-morph-attribute', this.onBeforeMorphAttribute);
+
         this.isConnected = true;
     }
 
     disconnect() {
+        this.element.removeEventListener('turbo:before-morph-element', this.onBeforeMorphElement);
+        this.element.removeEventListener('turbo:before-morph-attribute', this.onBeforeMorphAttribute);
+
         this.isConnected = false;
         this.markers.clear();
         this.polygons.clear();
@@ -505,6 +511,20 @@ export default abstract class<
     //endregion
 
     //region Private APIs
+    // The server renders an empty element: a morph of Turbo would remove the content and the attributes set by the map
+    private onBeforeMorphElement = (event: Event): void => {
+        if ((event.target as Element).parentElement === this.element) {
+            event.preventDefault();
+        }
+    };
+
+    private onBeforeMorphAttribute = (event: Event): void => {
+        const { attributeName } = (event as CustomEvent<{ attributeName: string }>).detail;
+        if (event.target === this.element && ['class', 'style', 'tabindex'].includes(attributeName)) {
+            event.preventDefault();
+        }
+    };
+
     // a marker references its UX Icon SVG by index in the `icons` value; an inline SVG is still accepted
     private resolveMarkerIcons(
         definitions: Array<MarkerDefinition<BridgeMarkerOptions, BridgeInfoWindowOptions>>

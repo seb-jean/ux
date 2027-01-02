@@ -245,6 +245,30 @@ test('Restores a map from a cached copy of the page', async ({ page }) => {
     await expect(getMarkers(page)).toHaveCount(2);
 });
 
+test('Keeps the map when Turbo morphs the page', async ({ page }) => {
+    await page.goto('/ux-map/with-markers-and-info-windows?renderer=maplibre');
+    await expectMapToBeVisible(page);
+    await getMarkers(page).nth(1).click();
+    await expectOneInfoWindowToBeOpenedAndContainText(page, 'Famous for its gastronomy');
+
+    await page.evaluate(
+        () =>
+            new Promise((resolve) => {
+                document.addEventListener('turbo:morph', resolve, { once: true });
+                document.body.insertAdjacentHTML(
+                    'beforeend',
+                    '<turbo-stream action="refresh" method="morph"></turbo-stream>'
+                );
+            })
+    );
+
+    await expectMapToBeVisible(page);
+    await expect(page.getByTestId('map')).toHaveClass(/maplibregl-map/);
+    await expect(getMarkers(page)).toHaveCount(2);
+    await expectOneInfoWindowToBeOpenedAndContainText(page, 'Famous for its gastronomy');
+    expect(await page.evaluate(() => window.uxMapEvents.filter((type) => 'ux:map:connect' === type))).toHaveLength(1);
+});
+
 test('Applies a change made while the map was detached', async ({ page }) => {
     await page.goto(FIT_BOUNDS_PAGE);
     await expectMapToBeVisible(page);
