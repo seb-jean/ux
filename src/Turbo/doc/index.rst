@@ -115,7 +115,7 @@ automatically enabled when you install Symfony UX Turbo.
 Getting Started with Turbo Drive
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Most applications work with Turbo Drive without changes, but there are three
+Most applications work with Turbo Drive without changes, but there are four
 things to be aware of:
 
 1. Make sure your JavaScript is Turbo-ready
@@ -188,6 +188,52 @@ This changes the response status code to 422 on validation error, which
 tells Turbo Drive that the form submit failed and it should re-render
 with the errors. After a successful submission, Turbo Drive expects a
 ``303`` redirect response, hence the use of ``Response::HTTP_SEE_OTHER``.
+
+4. Links Are Prefetched on Hover
+""""""""""""""""""""""""""""""""
+
+When the mouse stays on a link for 100 milliseconds, Turbo Drive requests its
+page without waiting for the click. The page is displayed faster if users click
+on the link. If they don't, your application has still processed the request.
+
+This is a problem when requesting a page has an effect, such as counting a visit
+or marking a message as read. In that case, disable prefetching on the links to
+that page (or on any of their parent elements):
+
+.. code-block:: html+twig
+
+    <a href="{{ path('app_message_show', {id: message.id}) }}" data-turbo-prefetch="false">
+        {{ message.subject }}
+    </a>
+
+.. note::
+
+    Turbo adds the ``X-Sec-Purpose: prefetch`` header to these requests, but
+    don't use it to skip the effect in the controller: when users click on the
+    link, Turbo reuses the prefetched response instead of sending a new request.
+
+Prefetching can also make flash messages disappear, because reading them removes
+them from the session. For example, if users submit a form and move the mouse
+over a link before the response arrives, the prefetched page may read the message
+before the page that should display it. To avoid this, don't read the flash
+messages in prefetched pages:
+
+.. code-block:: html+twig
+
+    {# templates/base.html.twig #}
+    {% if 'prefetch' != app.request.headers.get('X-Sec-Purpose') %}
+        {% for message in app.flashes('notice') %}
+            <div class="flash-notice">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+To disable prefetching on the whole page, add this ``<meta>`` tag to it:
+
+.. code-block:: html
+
+    <meta name="turbo-prefetch" content="false">
+
+For more info, see: `Turbo Prefetching Links on Hover`_.
 
 Meta Tags
 ^^^^^^^^^
@@ -1492,6 +1538,7 @@ Symfony UX Turbo has been created by `Kévin Dunglas`_. It has been inspired by
 .. _`Symfony UX LiveComponent`: https://symfony.com/bundles/ux-live-component/current/index.html
 .. _`The Smart Re-Render Algorithm`: https://symfony.com/bundles/ux-live-component/current/index.html#the-smart-re-render-algorithm
 .. _`Turbo Reloading When Assets Change`: https://turbo.hotwired.dev/handbook/drive#reloading-when-assets-change
+.. _`Turbo Prefetching Links on Hover`: https://turbo.hotwired.dev/handbook/drive#prefetching-links-on-hover
 .. _`Read the Turbo Drive documentation`: https://turbo.hotwired.dev/handbook/drive
 .. _`Read the Turbo meta tags reference`: https://turbo.hotwired.dev/reference/attributes#meta-tags
 .. _`Read the Turbo Frames documentation`: https://turbo.hotwired.dev/handbook/introduction#turbo-frames%3A-decompose-complex-pages
