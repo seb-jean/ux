@@ -98,10 +98,10 @@ Configure the Bundle
 Request Limits
 --------------
 
-The default direct-upload threshold is 5 MiB. Ensure PHP accepts a multipart
-file of that size and that the proxy accepts the full request including its
-multipart overhead. Lower ``chunk_size`` when those limits cannot be increased.
-See :doc:`Production <production>` for ``upload_max_filesize``,
+The default direct-upload threshold is 5 MiB, or less when PHP does not accept
+a multipart file of that size. Ensure that the proxy accepts the full request
+including its multipart overhead. Lower ``chunk_size`` when its limit cannot be
+increased. See :doc:`Production <production>` for ``upload_max_filesize``,
 ``post_max_size`` and the distinction between direct and chunked requests.
 
 Assets

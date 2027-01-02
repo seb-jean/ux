@@ -480,6 +480,21 @@ final class UploadTypeTest extends TestCase
         }
     }
 
+    public function testFilesAboveThePhpLimitsAreNotSentInOneRequest(): void
+    {
+        $uploader = new Uploader($this->storage, $this->createStub(UploadUrlGeneratorInterface::class), new EventDispatcher(), chunkSize: Uploader::MAX_CHUNK_SIZE);
+        $container = $this->createStub(ContainerInterface::class);
+        $container->method('has')->willReturn(true);
+        $container->method('get')->willReturn($uploader);
+
+        $view = $this->factory($container)->create(UploadType::class)->createView();
+
+        self::assertSame(
+            min(Uploader::MAX_CHUNK_SIZE, UploadedFile::getMaxFilesize() - 64 * 1024),
+            $view->vars['stimulus_values']['chunkSize'],
+        );
+    }
+
     public function testNamedUploaderConfigDrivesViewPolicyTranslationAndCsrf(): void
     {
         $uploader = $this->createStub(UploaderInterface::class);

@@ -224,7 +224,8 @@ final class UploadType extends AbstractType
         $directUrl = $this->urlGenerator->generate('ux_upload_direct');
         $initUrl = $this->urlGenerator->generate('ux_upload_init');
         $removeUrl = $this->urlGenerator->generate('ux_upload_remove');
-        $chunkSize = $config['chunk_size'] ?? 5 * 1024 * 1024;
+        // PHP refuses larger files in one request, but its limits don't apply to chunks; the rest of the request takes less than 64K
+        $maxDirectSize = max(0, HttpUploadedFile::getMaxFilesize() - 64 * 1024);
         $compression = ($options['compression'] ?? false) && ($config['compression'] ?? true);
 
         if (!\is_string($form->getViewData())) {
@@ -249,7 +250,7 @@ final class UploadType extends AbstractType
         // so templates don't need to duplicate the translation calls.
         $view->vars['stimulus_values'] = [
             'directUrl' => $directUrl,
-            'chunkSize' => $chunkSize,
+            'chunkSize' => min($config['chunk_size'] ?? 5 * 1024 * 1024, $maxDirectSize),
             'initUrl' => $initUrl,
             'removeUrl' => $removeUrl,
             'csrfToken' => $this->csrfTokenManager?->getToken('ux_upload')->getValue(),

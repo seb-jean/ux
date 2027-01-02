@@ -69,10 +69,11 @@ repeated submissions a stable target. Keep the client filename as display
 metadata, not as a storage key.
 
 The direct transport is a multipart POST. Its file is subject to
-``upload_max_filesize``, and the complete request to ``post_max_size``. The
-internal direct endpoint receives the file in ``$request->files``. Chunked
-requests do not send the whole file as a multipart POST, but proxy and server
-limits still apply to each request. See :doc:`Production <production>`.
+``upload_max_filesize``, and the complete request to ``post_max_size``; files
+above these limits are sent in chunks. The internal direct endpoint receives the
+file in ``$request->files``. Chunked requests do not send the whole file as a
+multipart POST, but proxy limits still apply to each request. See
+:doc:`Production <production>`.
 
 The second row is the reason to switch: with ``FileType``, a validation error on
 any field discards the selected file.
