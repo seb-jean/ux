@@ -11,6 +11,7 @@
 
 namespace Symfony\UX\Pagination\Navigation;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -65,6 +66,17 @@ final class PaginationUrlGenerator
     public function getCursorParameterName(): string
     {
         return $this->cursorParam;
+    }
+
+    /**
+     * The request whose URL carries the page: an embedded controller runs in a sub-request without a route, which no link can reach.
+     */
+    public function getPageRequest(): ?Request
+    {
+        $request = $this->requestStack?->getCurrentRequest();
+        $embedded = $request?->attributes->has('_controller') && !$request->attributes->has('_route');
+
+        return $embedded ? $this->requestStack->getMainRequest() : $request;
     }
 
     public function withQueryParameter(string $name): self
@@ -383,7 +395,7 @@ final class PaginationUrlGenerator
         }
 
         // 3. Fallback: basePath (or raw pathInfo) + query string
-        $request = $this->requestStack?->getCurrentRequest();
+        $request = $this->getPageRequest();
         $path = $this->basePath ?? $request?->getPathInfo() ?? '';
         if ($absolute && null === $request) {
             throw new RuntimeException('Cannot generate an absolute pagination URL without a Request or a Router route.');
@@ -413,7 +425,7 @@ final class PaginationUrlGenerator
             return null;
         }
 
-        $request = $this->requestStack?->getCurrentRequest();
+        $request = $this->getPageRequest();
         if (null === $request) {
             return null;
         }
@@ -472,7 +484,7 @@ final class PaginationUrlGenerator
     private function getCurrentRouteParams(): array
     {
         /** @var array<string, mixed>|null $routeParams */
-        $routeParams = $this->requestStack?->getCurrentRequest()?->attributes->get('_route_params');
+        $routeParams = $this->getPageRequest()?->attributes->get('_route_params');
 
         return \is_array($routeParams) ? $routeParams : [];
     }
@@ -482,7 +494,7 @@ final class PaginationUrlGenerator
      */
     private function getCurrentQueryParams(): array
     {
-        $request = $this->requestStack?->getCurrentRequest();
+        $request = $this->getPageRequest();
         if (null === $request) {
             return [];
         }

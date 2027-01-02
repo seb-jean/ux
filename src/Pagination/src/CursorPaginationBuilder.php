@@ -233,8 +233,11 @@ final class CursorPaginationBuilder
 
     private function resolveCursorFromRequest(): ?string
     {
-        $request = $this->requestStack?->getCurrentRequest();
         $cursorParam = $this->paginationUrlGenerator->getCursorParameterName();
+        $request = $this->requestStack?->getCurrentRequest();
+        if (!$request?->query->has($cursorParam)) {
+            $request = $this->paginationUrlGenerator->getPageRequest();
+        }
         if (null === $request || !$request->query->has($cursorParam)) {
             return null;
         }

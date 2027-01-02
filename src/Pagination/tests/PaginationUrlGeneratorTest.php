@@ -476,6 +476,50 @@ final class PaginationUrlGeneratorTest extends TestCase
         self::assertSame('/products?cursor=abc&_query%5Bpage%5D=99&category=toys', $recipe->getCursorUrl('abc'));
     }
 
+    public function testEmbeddedControllerLinksToTheMainPage(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add('dashboard', new Route('/{_locale}/dashboard/{section}'));
+
+        $page = Request::create('/fr/dashboard/home?tab=new&page=3');
+        $page->attributes->set('_route', 'dashboard');
+        $page->attributes->set('_route_params', ['_locale' => 'fr', 'section' => 'home']);
+
+        $requestStack = new RequestStack();
+        $requestStack->push($page);
+        $requestStack->push($subRequest = Request::create('/_fragment'));
+        $subRequest->attributes->set('_controller', 'App\Controller\MemberController::latest');
+
+        $recipe = new PaginationUrlGenerator(requestStack: $requestStack, urlGenerator: new UrlGenerator($routes, new RequestContext()));
+
+        self::assertSame('/fr/dashboard/home?page=2&tab=new', $recipe->getUrl(2));
+        self::assertSame('/fr/dashboard/home?tab=new', $recipe->getUrl(1));
+        self::assertSame('/fr/dashboard/home?cursor=abc&tab=new', $recipe->getCursorUrl('abc'));
+    }
+
+    public function testSubRequestWithARouteLinksToItsOwnRoute(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add('dashboard', new Route('/dashboard'));
+        $routes->add('latest_members', new Route('/latest-members/{city}'));
+
+        $page = Request::create('/dashboard?tab=new');
+        $page->attributes->set('_route', 'dashboard');
+        $page->attributes->set('_route_params', []);
+
+        $subRequest = Request::create('/latest-members/paris?sort=name');
+        $subRequest->attributes->set('_route', 'latest_members');
+        $subRequest->attributes->set('_route_params', ['city' => 'paris']);
+
+        $requestStack = new RequestStack();
+        $requestStack->push($page);
+        $requestStack->push($subRequest);
+
+        $recipe = new PaginationUrlGenerator(requestStack: $requestStack, urlGenerator: new UrlGenerator($routes, new RequestContext()));
+
+        self::assertSame('/latest-members/paris?page=2&sort=name', $recipe->getUrl(2));
+    }
+
     public function testGetCurrentPathFallsBackToPathInfo(): void
     {
         $request = Request::create('/my-path');

@@ -225,6 +225,28 @@ final class CursorPaginationBuilderTest extends TestCase
         self::assertSame(range(6, 10), array_column($secondPage->getItems(), 'id'));
     }
 
+    public function testEmbeddedControllerReadsTheCursorOfTheMainRequest(): void
+    {
+        $cursor = $this->paginator()->cursor($this->source())
+            ->orderBy('id', 'ASC')
+            ->perPage(5)
+            ->context('products')
+            ->paginate()
+            ->getNextCursor();
+
+        $stack = new RequestStack();
+        $stack->push(Request::create('/catalog', 'GET', ['cursor' => $cursor]));
+        $stack->push($subRequest = Request::create('/_fragment'));
+        $subRequest->attributes->set('_controller', 'App\Controller\MemberController::latest');
+        $secondPage = $this->paginator($stack)->cursor($this->source())
+            ->orderBy('id', 'ASC')
+            ->perPage(5)
+            ->context('products')
+            ->paginate();
+
+        self::assertSame(range(6, 10), array_column($secondPage->getItems(), 'id'));
+    }
+
     #[DataProvider('invalidRequestCursors')]
     public function testRejectsInvalidRequestCursor(mixed $value): void
     {
