@@ -197,6 +197,20 @@ describeRecipe('shadcn/calendar', () => {
         await expect(day(page, 'March 2026', 'Saturday, March 14, 2026')).toBeFocused();
     });
 
+    test('keeps the text of the day that takes the focus', async ({ page, gotoExample }) => {
+        await gotoExample('shadcn/calendar/basic', { timers: 'fake' });
+
+        // Pressing a day gives it the focus: WebKit drops the click if the pressed text is replaced in the meantime.
+        const isKept = await day(page, 'March 2026', 'Tuesday, March 10, 2026').evaluate((element) => {
+            const text = element.firstChild;
+            element.focus();
+
+            return element.firstChild === text;
+        });
+
+        expect(isKept).toBe(true);
+    });
+
     test('navigates to another month when the keyboard focus leaves the displayed one', async ({
         page,
         gotoExample,

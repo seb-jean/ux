@@ -334,7 +334,11 @@ export default class extends Controller {
             }
 
             const button = cell.querySelector('button');
-            button.textContent = this.#format('day', timestamp);
+            const label = this.#format('day', timestamp);
+            // A day is rendered again when it is focused: Safari gives up the click if its text is replaced while it is pressed.
+            if (button.textContent !== label) {
+                button.textContent = label;
+            }
             button.dataset.day = date;
             button.setAttribute(`data-${this.identifier}-date-param`, date);
             button.dataset.selectedSingle = String('range' !== this.modeValue && selected);
